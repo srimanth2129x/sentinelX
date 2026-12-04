@@ -1,0 +1,13 @@
+[package]
+name = "sentineltwin-risk"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+sentineltwin-analytics-bridge = { path = "../analytics-bridge" }
+tokio = { version = "1", features = ["rt", "macros"] }

@@ -1,0 +1,11 @@
+[package]
+name = "sentineltwin-domain"
+version = "2.0.0"
+edition = "2021"
+description = "SentinelTwin Phase 2 Core Domain Types for Identity, RBAC, and Device Trust"
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+uuid = { version = "1", features = ["serde", "v4"] }

@@ -50,3 +50,6 @@ release/SentinelTwin-User/
 # Tauri build artifacts (planned desktop application)
 src-tauri/target/
 **/src-tauri/target/
+
+# Root Rust workspace build artifacts
+/target/

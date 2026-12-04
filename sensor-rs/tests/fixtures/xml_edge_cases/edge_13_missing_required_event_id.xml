@@ -1,0 +1,13 @@
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <System>
+    <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-A5BA-3E3B0328C30D}"/>
+    <Version>2</Version>
+    <EventRecordID>9113</EventRecordID>
+    <Channel>Security</Channel>
+    <Computer>WORKSTATION-01.corp.example.local</Computer>
+  </System>
+  <EventData>
+    <Data Name="TargetUserName">alice.admin</Data>
+    <Data Name="LogonType">3</Data>
+  </EventData>
+</Event>

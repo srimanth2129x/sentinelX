@@ -1,0 +1,62 @@
+{
+  "fixture_id": "W-09-4722-ACCT-ENABLE",
+  "source_xml_file": "xml_watched/09_security_4722_account_enabled.xml",
+  "category": "watched",
+  "scenario": "User account enabled (4722)",
+  "explanation": "Validates Security 4722 account_enabled mapping preserving TargetUserName and SubjectUserName metadata.",
+  "expected_outcome": "PERSIST_OR_DELIVER",
+  "synthetic_only": true,
+  "runtime_context": {},
+  "checkpoint_disposition": {
+    "channel": "Security",
+    "event_id": 4722,
+    "record_id": 1009,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": true,
+    "quarantine_required": false
+  },
+  "normalized_event": {
+    "timestamp": "2026-11-11T09:25:00Z",
+    "event_timestamp": "2026-11-11T09:25:00Z",
+    "channel": "Security",
+    "source": "Security",
+    "event_id": 4722,
+    "record_id": 1009,
+    "event_type": "account_enabled",
+    "hostname": "WORKSTATION-01.corp.example.local",
+    "computer": "WORKSTATION-01.corp.example.local",
+    "device_id": "ST-DEVICE-TEST0001",
+    "username": "svc.synth",
+    "user": "svc.synth",
+    "process_name": "",
+    "parent_process": "",
+    "command_line": "",
+    "file_path": "",
+    "source_ip": null,
+    "destination_ip": "",
+    "destination_port": null,
+    "logon_type": null,
+    "status": "",
+    "metadata": {
+      "TargetUserName": "svc.synth",
+      "TargetDomainName": "WORKSTATION-01",
+      "TargetSid": "S-1-5-21-0000000001-0000000002-0000000003-1099",
+      "SubjectUserSid": "S-1-5-21-0000000001-0000000002-0000000003-1001",
+      "SubjectUserName": "alice.admin",
+      "SubjectDomainName": "CORP"
+    }
+  },
+  "quarantine_record": null,
+  "final_processing_disposition": "PERSIST_OR_DELIVER",
+  "field_normalization_result": "username=svc.synth, source_ip=null",
+  "quarantine_category": null,
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_watched/09_security_4722_account_enabled.xml",
+    "req_trace_ids": [
+      "REQ-DEC-D4",
+      "REQ-S1-01",
+      "AT-06"
+    ]
+  }
+}

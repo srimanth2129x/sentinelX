@@ -1,0 +1,36 @@
+[package]
+name = "sentineltwin-server"
+version = "2.0.0"
+edition = "2021"
+description = "SentinelTwin Phase 2 Central Axum/Tokio Server Foundation"
+
+[dependencies]
+argon2 = "0.5"
+async-trait = "0.1"
+axum = "0.7"
+chrono = { version = "0.4", features = ["serde"] }
+hex = "0.4"
+http = "1"
+jsonwebtoken = "9"
+rand = "0.8"
+sentineltwin-analytics-bridge = { path = "../../crates/analytics-bridge" }
+sentineltwin-api-contracts = { path = "../../crates/api-contracts" }
+sentineltwin-domain = { path = "../../crates/domain" }
+sentineltwin-ingestion = { path = "../../crates/ingestion" }
+sentineltwin-storage = { path = "../../crates/storage" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+subtle = "2"
+thiserror = "2"
+tokio = { version = "1", features = ["full"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt", "json"] }
+uuid = { version = "1", features = ["serde", "v4"] }
+
+[dev-dependencies]
+http-body-util = "0.1"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres"] }
+tower = { version = "0.5", features = ["util"] }

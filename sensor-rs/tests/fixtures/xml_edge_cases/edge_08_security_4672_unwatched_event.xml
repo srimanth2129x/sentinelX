@@ -1,0 +1,17 @@
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <System>
+    <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-A5BA-3E3B0328C30D}"/>
+    <EventID>4672</EventID>
+    <Version>2</Version>
+    <TimeCreated SystemTime="2026-11-11T10:06:00Z"/>
+    <EventRecordID>9108</EventRecordID>
+    <Channel>Security</Channel>
+    <Computer>WORKSTATION-01.corp.example.local</Computer>
+  </System>
+  <EventData>
+    <Data Name="SubjectUserSid">S-1-5-18</Data>
+    <Data Name="SubjectUserName">SYSTEM</Data>
+    <Data Name="SubjectDomainName">NT AUTHORITY</Data>
+    <Data Name="PrivilegeList">SeDebugPrivilege</Data>
+  </EventData>
+</Event>

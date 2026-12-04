@@ -1,0 +1,9 @@
+<?xml version="1.0"?>
+<!DOCTYPE lolz [
+  <!ENTITY lol "lol">
+  <!ENTITY lol2 "&lol;&lol;&lol;&lol;&lol;">
+]>
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <System><EventID>4624</EventID><EventRecordID>9111</EventRecordID><Channel>Security</Channel></System>
+  <EventData><Data Name="TargetUserName">&lol2;</Data></EventData>
+</Event>

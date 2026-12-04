@@ -1,0 +1,68 @@
+{
+  "fixture_id": "E-07-SYSMON3-NULL-PORT",
+  "source_xml_file": "xml_edge_cases/edge_07_sysmon_03_non_numeric_port_dash.xml",
+  "category": "edge_case",
+  "scenario": "Sysmon 3 with non-numeric DestinationPort='-' normalizes port to null",
+  "explanation": "Tests integer/null type discipline: when DestinationPort is '-', destination_port must become JSON null (compatible with SQLite INTEGER) rather than failing event ingestion.",
+  "expected_outcome": "PERSIST_OR_DELIVER",
+  "synthetic_only": true,
+  "runtime_context": {},
+  "checkpoint_disposition": {
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "event_id": 3,
+    "record_id": 9107,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": true,
+    "quarantine_required": false
+  },
+  "normalized_event": {
+    "timestamp": "2026-11-11T10:05:00Z",
+    "event_timestamp": "2026-11-11T10:05:00Z",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "source": "Sysmon",
+    "event_id": 3,
+    "record_id": 9107,
+    "event_type": "network_connection",
+    "hostname": "WORKSTATION-01.corp.example.local",
+    "computer": "WORKSTATION-01.corp.example.local",
+    "device_id": "ST-DEVICE-TEST0001",
+    "username": "CORP\\bob.analyst",
+    "user": "CORP\\bob.analyst",
+    "process_name": "C:\\Windows\\System32\\ping.exe",
+    "parent_process": "",
+    "command_line": "",
+    "file_path": "",
+    "source_ip": "10.99.0.15",
+    "destination_ip": "198.51.100.42",
+    "destination_port": null,
+    "logon_type": null,
+    "status": "",
+    "metadata": {
+      "UtcTime": "2026-11-11 10:05:00.000",
+      "ProcessGuid": "{00000000-0000-0000-0000-000000000009}",
+      "ProcessId": "4220",
+      "Image": "C:\\Windows\\System32\\ping.exe",
+      "User": "CORP\\bob.analyst",
+      "Protocol": "icmp",
+      "Initiated": "true",
+      "SourceIp": "10.99.0.15",
+      "SourcePort": "-",
+      "DestinationIp": "198.51.100.42",
+      "DestinationPort": "-"
+    }
+  },
+  "quarantine_record": null,
+  "final_processing_disposition": "PERSIST_OR_DELIVER",
+  "field_normalization_result": "destination_port=null (non-numeric \"-\"), source_ip=\"10.99.0.15\"",
+  "quarantine_category": null,
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_edge_cases/edge_07_sysmon_03_non_numeric_port_dash.xml",
+    "req_trace_ids": [
+      "REQ-QRN-01",
+      "REQ-S1-02",
+      "REQ-S1-05",
+      "AT-06"
+    ]
+  }
+}

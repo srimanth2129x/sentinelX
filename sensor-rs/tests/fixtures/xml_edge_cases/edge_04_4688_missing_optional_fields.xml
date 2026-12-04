@@ -1,0 +1,19 @@
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <System>
+    <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-A5BA-3E3B0328C30D}"/>
+    <EventID>4688</EventID>
+    <Version>2</Version>
+    <TimeCreated SystemTime="2026-11-11T10:03:00Z"/>
+    <EventRecordID>9104</EventRecordID>
+    <Channel>Security</Channel>
+    <Computer>WORKSTATION-01.corp.example.local</Computer>
+  </System>
+  <EventData>
+    <Data Name="SubjectUserSid">S-1-5-21-0000000001-0000000002-0000000003-1002</Data>
+    <Data Name="SubjectUserName">bob.analyst</Data>
+    <Data Name="SubjectDomainName">CORP</Data>
+    <Data Name="NewProcessId">0x3100</Data>
+    <Data Name="NewProcessName">C:\Windows\System32\notepad.exe</Data>
+    <Data Name="ProcessId">0x1800</Data>
+  </EventData>
+</Event>

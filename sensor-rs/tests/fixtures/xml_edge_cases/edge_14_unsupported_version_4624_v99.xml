@@ -1,0 +1,14 @@
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <System>
+    <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-A5BA-3E3B0328C30D}"/>
+    <EventID>4624</EventID>
+    <Version>99</Version>
+    <TimeCreated SystemTime="2026-11-11T10:10:00Z"/>
+    <EventRecordID>9114</EventRecordID>
+    <Channel>Security</Channel>
+    <Computer>WORKSTATION-01.corp.example.local</Computer>
+  </System>
+  <EventData>
+    <Data Name="FutureSchemaBlob">v99-opaque-field</Data>
+  </EventData>
+</Event>

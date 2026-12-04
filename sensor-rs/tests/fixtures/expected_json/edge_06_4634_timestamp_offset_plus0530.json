@@ -1,0 +1,61 @@
+{
+  "fixture_id": "E-06-TS-OFFSET",
+  "source_xml_file": "xml_edge_cases/edge_06_4634_timestamp_offset_plus0530.xml",
+  "category": "edge_case",
+  "scenario": "Timestamp format variation (+05:30 non-Z offset converted to UTC Z)",
+  "explanation": "Tests converting non-UTC ISO offset timestamp (15:00:00+05:30) cleanly into canonical UTC ISO-8601 ending in 'Z' (09:30:00Z).",
+  "expected_outcome": "PERSIST_OR_DELIVER",
+  "synthetic_only": true,
+  "runtime_context": {},
+  "checkpoint_disposition": {
+    "channel": "Security",
+    "event_id": 4634,
+    "record_id": 9106,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": true,
+    "quarantine_required": false
+  },
+  "normalized_event": {
+    "timestamp": "2026-11-11T09:30:00Z",
+    "event_timestamp": "2026-11-11T09:30:00Z",
+    "channel": "Security",
+    "source": "Security",
+    "event_id": 4634,
+    "record_id": 9106,
+    "event_type": "logoff",
+    "hostname": "WORKSTATION-01.corp.example.local",
+    "computer": "WORKSTATION-01.corp.example.local",
+    "device_id": "ST-DEVICE-TEST0001",
+    "username": "alice.admin",
+    "user": "alice.admin",
+    "process_name": "",
+    "parent_process": "",
+    "command_line": "",
+    "file_path": "",
+    "source_ip": null,
+    "destination_ip": "",
+    "destination_port": null,
+    "logon_type": "2",
+    "status": "",
+    "metadata": {
+      "TargetUserSid": "S-1-5-21-0000000001-0000000002-0000000003-1001",
+      "TargetUserName": "alice.admin",
+      "TargetDomainName": "CORP",
+      "TargetLogonId": "0x20b0c0",
+      "LogonType": "2"
+    }
+  },
+  "quarantine_record": null,
+  "final_processing_disposition": "PERSIST_OR_DELIVER",
+  "field_normalization_result": "timestamp=\"2026-11-11T09:30:00Z\" (+05:30 converted), source_ip=null",
+  "quarantine_category": null,
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_edge_cases/edge_06_4634_timestamp_offset_plus0530.xml",
+    "req_trace_ids": [
+      "REQ-QRN-01",
+      "REQ-S1-06",
+      "AT-06"
+    ]
+  }
+}

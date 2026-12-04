@@ -1,0 +1,62 @@
+{
+  "fixture_id": "W-03-4634-LOGOFF",
+  "source_xml_file": "xml_watched/03_security_4634_logoff.xml",
+  "category": "watched",
+  "scenario": "Account logoff (4634) with LogonType and null source_ip",
+  "explanation": "Validates Security 4634 logoff mapping with no IpAddress field normalizing source_ip strictly to null and retaining string logon_type.",
+  "expected_outcome": "PERSIST_OR_DELIVER",
+  "synthetic_only": true,
+  "runtime_context": {},
+  "checkpoint_disposition": {
+    "channel": "Security",
+    "event_id": 4634,
+    "record_id": 1003,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": true,
+    "quarantine_required": false
+  },
+  "normalized_event": {
+    "timestamp": "2026-11-11T09:20:00Z",
+    "event_timestamp": "2026-11-11T09:20:00Z",
+    "channel": "Security",
+    "source": "Security",
+    "event_id": 4634,
+    "record_id": 1003,
+    "event_type": "logoff",
+    "hostname": "WORKSTATION-01.corp.example.local",
+    "computer": "WORKSTATION-01.corp.example.local",
+    "device_id": "ST-DEVICE-TEST0001",
+    "username": "alice.admin",
+    "user": "alice.admin",
+    "process_name": "",
+    "parent_process": "",
+    "command_line": "",
+    "file_path": "",
+    "source_ip": null,
+    "destination_ip": "",
+    "destination_port": null,
+    "logon_type": "10",
+    "status": "",
+    "metadata": {
+      "TargetUserSid": "S-1-5-21-0000000001-0000000002-0000000003-1001",
+      "TargetUserName": "alice.admin",
+      "TargetDomainName": "CORP",
+      "TargetLogonId": "0x10a0b0",
+      "LogonType": "10"
+    }
+  },
+  "quarantine_record": null,
+  "final_processing_disposition": "PERSIST_OR_DELIVER",
+  "field_normalization_result": "source_ip=null (missing IpAddress), logon_type=\"10\"",
+  "quarantine_category": null,
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_watched/03_security_4634_logoff.xml",
+    "req_trace_ids": [
+      "REQ-DEC-D1",
+      "REQ-DEC-D4",
+      "REQ-S1-01",
+      "AT-06"
+    ]
+  }
+}

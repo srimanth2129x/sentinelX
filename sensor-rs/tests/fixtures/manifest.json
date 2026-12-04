@@ -1,0 +1,644 @@
+{
+  "schema_version": "1.2-stage1-reconciled",
+  "artifact_id": "ART-FIX-DIR",
+  "purpose": "Self-contained SentinelTwin Phase 2A-1 Stage 1 Synthetic Fixture Corpus (pre-implementation inputs ONLY)",
+  "quarantine_schema_reconciled": {
+    "sql_table": "quarantined_events",
+    "sql_total_columns": 11,
+    "sql_surrogate_pk": "id",
+    "domain_fields_count": 10,
+    "core_investigation_fields": [
+      "channel",
+      "record_id",
+      "event_id",
+      "event_timestamp",
+      "error_category",
+      "parser_error",
+      "raw_xml_bounded",
+      "quarantined_at"
+    ],
+    "integrity_metadata_fields": [
+      "raw_xml_bytes",
+      "raw_xml_sha256"
+    ],
+    "stage1_fixture_categories": [
+      "MALFORMED_XML",
+      "HOSTILE_XML",
+      "UNEXPECTED_XML_STRUCTURE",
+      "MISSING_REQUIRED_FIELD",
+      "UNSUPPORTED_EVENT_VERSION"
+    ],
+    "stages_6_7_operational_categories": [
+      "LEGACY_MIGRATION_INVALID_RECORD",
+      "LOG_RESET_OR_WRAP"
+    ]
+  },
+  "watched_event_ids_count": 15,
+  "edge_cases_count": 15,
+  "total_fixtures": 30,
+  "parser_execution_performed": false,
+  "note": "All 30 XML files are byte-identical copies of sanitized scratch fixtures; JSON envelopes and manifests were upgraded for Stage 1 reconciled quarantine schema & traceability. Rust parser NOT implemented or executed.",
+  "fixtures": [
+    {
+      "fixture_id": "W-01-4624-REMOTE",
+      "fixture_filename": "xml_watched/01_security_4624_remote_logon.xml",
+      "expected_json_filename": "expected_json/01_security_4624_remote_logon.json",
+      "event_id": 4624,
+      "channel": "Security",
+      "category": "watched",
+      "scenario": "Remote 4624 logon (RDP LogonType 10)",
+      "normalization_result": "source_ip=\"198.51.100.42\", logon_type=\"10\", UTC Z",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D1",
+        "REQ-DEC-D2",
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "REQ-S1-03",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-02-4625-FAILED",
+      "fixture_filename": "xml_watched/02_security_4625_failed_logon.xml",
+      "expected_json_filename": "expected_json/02_security_4625_failed_logon.json",
+      "event_id": 4625,
+      "channel": "Security",
+      "category": "watched",
+      "scenario": "Failed 4625 network logon with Status and IpAddress",
+      "normalization_result": "process_name=lsass.exe, source_ip=\"203.0.113.77\", status=\"0xc000006d\"",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D1",
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-03-4634-LOGOFF",
+      "fixture_filename": "xml_watched/03_security_4634_logoff.xml",
+      "expected_json_filename": "expected_json/03_security_4634_logoff.json",
+      "event_id": 4634,
+      "channel": "Security",
+      "category": "watched",
+      "scenario": "Account logoff (4634) with LogonType and null source_ip",
+      "normalization_result": "source_ip=null (missing IpAddress), logon_type=\"10\"",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D1",
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-04-4648-EXPLICIT",
+      "fixture_filename": "xml_watched/04_security_4648_explicit_logon.xml",
+      "expected_json_filename": "expected_json/04_security_4648_explicit_logon.json",
+      "event_id": 4648,
+      "channel": "Security",
+      "category": "watched",
+      "scenario": "Explicit credentials logon attempt (4648)",
+      "normalization_result": "source_ip=\"192.0.2.15\", process_name=runas.exe",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D1",
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-05-4688-PROC",
+      "fixture_filename": "xml_watched/05_security_4688_process_creation.xml",
+      "expected_json_filename": "expected_json/05_security_4688_process_creation.json",
+      "event_id": 4688,
+      "channel": "Security",
+      "category": "watched",
+      "scenario": "Process creation and parent process information (4688)",
+      "normalization_result": "parent_process=WINWORD.EXE, CommandLine captured, source_ip=null",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D1",
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-06-4689-EXIT",
+      "fixture_filename": "xml_watched/06_security_4689_process_exit.xml",
+      "expected_json_filename": "expected_json/06_security_4689_process_exit.json",
+      "event_id": 4689,
+      "channel": "Security",
+      "category": "watched",
+      "scenario": "Process exit (4689) with Status code",
+      "normalization_result": "status=\"0x0\", source_ip=null",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-07-4698-TASK",
+      "fixture_filename": "xml_watched/07_security_4698_scheduled_task.xml",
+      "expected_json_filename": "expected_json/07_security_4698_scheduled_task.json",
+      "event_id": 4698,
+      "channel": "Security",
+      "category": "watched",
+      "scenario": "Scheduled task created (4698) with XML-escaped TaskContent",
+      "normalization_result": "unescaped TaskContent metadata, source_ip=null",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-08-4720-ACCT-CREATE",
+      "fixture_filename": "xml_watched/08_security_4720_account_created.xml",
+      "expected_json_filename": "expected_json/08_security_4720_account_created.json",
+      "event_id": 4720,
+      "channel": "Security",
+      "category": "watched",
+      "scenario": "Local user account created (4720)",
+      "normalization_result": "username=svc.synth, SubjectUserName in metadata, source_ip=null",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-09-4722-ACCT-ENABLE",
+      "fixture_filename": "xml_watched/09_security_4722_account_enabled.xml",
+      "expected_json_filename": "expected_json/09_security_4722_account_enabled.json",
+      "event_id": 4722,
+      "channel": "Security",
+      "category": "watched",
+      "scenario": "User account enabled (4722)",
+      "normalization_result": "username=svc.synth, source_ip=null",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-10-4726-ACCT-DEL",
+      "fixture_filename": "xml_watched/10_security_4726_account_deleted.xml",
+      "expected_json_filename": "expected_json/10_security_4726_account_deleted.json",
+      "event_id": 4726,
+      "channel": "Security",
+      "category": "watched",
+      "scenario": "User account deleted (4726)",
+      "normalization_result": "username=svc.synth, source_ip=null",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-11-4732-GROUP-ADD",
+      "fixture_filename": "xml_watched/11_security_4732_group_member_added.xml",
+      "expected_json_filename": "expected_json/11_security_4732_group_member_added.json",
+      "event_id": 4732,
+      "channel": "Security",
+      "category": "watched",
+      "scenario": "Privileged local group membership addition (4732)",
+      "normalization_result": "username=alice.admin (actor), TargetUserName=Administrators in metadata, source_ip=null",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "REQ-S1-04",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-12-SYSMON-1",
+      "fixture_filename": "xml_watched/12_sysmon_01_process_creation.xml",
+      "expected_json_filename": "expected_json/12_sysmon_01_process_creation.json",
+      "event_id": 1,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "category": "watched",
+      "scenario": "Sysmon process creation with ParentImage and CommandLine (ID 1)",
+      "normalization_result": "Image/ParentImage/CommandLine/User extracted cleanly, source_ip=null",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-13-SYSMON-3",
+      "fixture_filename": "xml_watched/13_sysmon_03_network_connection.xml",
+      "expected_json_filename": "expected_json/13_sysmon_03_network_connection.json",
+      "event_id": 3,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "category": "watched",
+      "scenario": "Sysmon network connection with integer destination port (ID 3)",
+      "normalization_result": "source_ip=\"10.99.0.15\", destination_port=8443 (int)",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D1",
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "REQ-S1-05",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-14-SYSMON-11",
+      "fixture_filename": "xml_watched/14_sysmon_11_file_created.xml",
+      "expected_json_filename": "expected_json/14_sysmon_11_file_created.json",
+      "event_id": 11,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "category": "watched",
+      "scenario": "Sysmon file creation (ID 11)",
+      "normalization_result": "file_path=TargetFilename, source_ip=null",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "W-15-SYSMON-22",
+      "fixture_filename": "xml_watched/15_sysmon_22_dns_query.xml",
+      "expected_json_filename": "expected_json/15_sysmon_22_dns_query.json",
+      "event_id": 22,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "category": "watched",
+      "scenario": "Sysmon DNS query (ID 22)",
+      "normalization_result": "QueryName/QueryResults in metadata, status=\"0\", source_ip=null",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D4",
+        "REQ-S1-01",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "E-01-4624-LOCAL-SVC",
+      "fixture_filename": "xml_edge_cases/edge_01_4624_local_service_logon.xml",
+      "expected_json_filename": "expected_json/edge_01_4624_local_service_logon.json",
+      "event_id": 4624,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Local service 4624 logon (LogonType 5 without IpAddress)",
+      "normalization_result": "source_ip=null (missing IpAddress), logon_type=\"5\", user=SYSTEM",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D1",
+        "REQ-QRN-01",
+        "REQ-S1-02",
+        "REQ-S1-03",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "E-02-4624-IP-DASH",
+      "fixture_filename": "xml_edge_cases/edge_02_4624_ipaddress_dash.xml",
+      "expected_json_filename": "expected_json/edge_02_4624_ipaddress_dash.json",
+      "event_id": 4624,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Security 4624 interactive logon with IpAddress='-' placeholder",
+      "normalization_result": "source_ip=null (IpAddress=\"-\"), logon_type=\"2\"",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D1",
+        "REQ-QRN-01",
+        "REQ-S1-02",
+        "REQ-S1-03",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "E-03-4625-NO-IP",
+      "fixture_filename": "xml_edge_cases/edge_03_4625_missing_source_ip.xml",
+      "expected_json_filename": "expected_json/edge_03_4625_missing_source_ip.json",
+      "event_id": 4625,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Missing source IP node on failed logon (4625)",
+      "normalization_result": "source_ip=null (missing IpAddress), status=\"0xc000006d\"",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D1",
+        "REQ-QRN-01",
+        "REQ-S1-02",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "E-04-4688-MISS-OPT",
+      "fixture_filename": "xml_edge_cases/edge_04_4688_missing_optional_fields.xml",
+      "expected_json_filename": "expected_json/edge_04_4688_missing_optional_fields.json",
+      "event_id": 4688,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Missing optional CommandLine and ParentProcessName on 4688",
+      "normalization_result": "command_line=\"\", parent_process=\"\" (missing optional fields)",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-QRN-01",
+        "REQ-S1-02",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "E-05-4624-HOST-FALLBACK",
+      "fixture_filename": "xml_edge_cases/edge_05_4624_blank_computer_fallback.xml",
+      "expected_json_filename": "expected_json/edge_05_4624_blank_computer_fallback.json",
+      "event_id": 4624,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Whitespace-only <Computer> triggers OS hostname fallback (D2)",
+      "normalization_result": "hostname/computer=OS fallback (blank <Computer>)",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D2",
+        "REQ-QRN-01",
+        "REQ-S1-02",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "E-06-TS-OFFSET",
+      "fixture_filename": "xml_edge_cases/edge_06_4634_timestamp_offset_plus0530.xml",
+      "expected_json_filename": "expected_json/edge_06_4634_timestamp_offset_plus0530.json",
+      "event_id": 4634,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Timestamp format variation (+05:30 non-Z offset converted to UTC Z)",
+      "normalization_result": "timestamp=\"2026-11-11T09:30:00Z\" (+05:30 converted), source_ip=null",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-QRN-01",
+        "REQ-S1-06",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "E-07-SYSMON3-NULL-PORT",
+      "fixture_filename": "xml_edge_cases/edge_07_sysmon_03_non_numeric_port_dash.xml",
+      "expected_json_filename": "expected_json/edge_07_sysmon_03_non_numeric_port_dash.json",
+      "event_id": 3,
+      "channel": "Microsoft-Windows-Sysmon/Operational",
+      "category": "edge_case",
+      "scenario": "Sysmon 3 with non-numeric DestinationPort='-' normalizes port to null",
+      "normalization_result": "destination_port=null (non-numeric \"-\"), source_ip=\"10.99.0.15\"",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-QRN-01",
+        "REQ-S1-02",
+        "REQ-S1-05",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "E-08-UNWATCHED-4672",
+      "fixture_filename": "xml_edge_cases/edge_08_security_4672_unwatched_event.xml",
+      "expected_json_filename": "expected_json/edge_08_security_4672_unwatched_event.json",
+      "event_id": 4672,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Unwatched event ID (Security 4672)",
+      "normalization_result": "N/A (filtered prior to normalization)",
+      "final_processing_disposition": "INTENTIONALLY_FILTERED",
+      "checkpoint_disposition": "collected_cp+=True; deliver=False; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-DEC-D4",
+        "REQ-CP-01",
+        "REQ-CP-03",
+        "REQ-QRN-01",
+        "AT-07"
+      ]
+    },
+    {
+      "fixture_id": "E-09A-DUP-FIRST",
+      "fixture_filename": "xml_edge_cases/edge_09a_4624_duplicate_record_first.xml",
+      "expected_json_filename": "expected_json/edge_09a_4624_duplicate_record_first.json",
+      "event_id": 4624,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Duplicate record ID pair \u2014 initial delivery of (Security, 9109)",
+      "normalization_result": "source_ip=\"198.51.100.42\", logon_type=\"3\" (first (Security, 9109))",
+      "final_processing_disposition": "PERSIST_OR_DELIVER",
+      "checkpoint_disposition": "collected_cp+=True; deliver=True; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-CP-01",
+        "REQ-QRN-01",
+        "REQ-S1-07",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "E-09B-DUP-REPLAY",
+      "fixture_filename": "xml_edge_cases/edge_09b_4624_duplicate_record_replay.xml",
+      "expected_json_filename": "expected_json/edge_09b_4624_duplicate_record_replay.json",
+      "event_id": 4624,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Duplicate record ID pair \u2014 replay of existing (Security, 9109)",
+      "normalization_result": "N/A (deduplicated idempotently on (Security, 9109))",
+      "final_processing_disposition": "DUPLICATE_IDEMPOTENT",
+      "checkpoint_disposition": "collected_cp+=True; deliver=False; quarantine=False",
+      "quarantine_category": null,
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-CP-01",
+        "REQ-QRN-01",
+        "REQ-S1-07",
+        "AT-06"
+      ]
+    },
+    {
+      "fixture_id": "E-10-MALFORMED-XML",
+      "fixture_filename": "xml_edge_cases/edge_10_malformed_truncated_xml.xml",
+      "expected_json_filename": "expected_json/edge_10_malformed_truncated_xml.json",
+      "event_id": null,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Malformed truncated XML (unclosed tags)",
+      "normalization_result": "N/A (syntax parse error -> quarantine)",
+      "final_processing_disposition": "QUARANTINE_MALFORMED_XML",
+      "checkpoint_disposition": "collected_cp+=True; deliver=False; quarantine=True",
+      "quarantine_category": "MALFORMED_XML",
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-CP-01",
+        "REQ-QRN-02",
+        "REQ-QRN-03",
+        "REQ-QRN-04",
+        "AT-07"
+      ]
+    },
+    {
+      "fixture_id": "E-11-HOSTILE-DTD",
+      "fixture_filename": "xml_edge_cases/edge_11_hostile_dtd_entity_xml.xml",
+      "expected_json_filename": "expected_json/edge_11_hostile_dtd_entity_xml.json",
+      "event_id": null,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Hostile XML with DTD entity expansion attempt",
+      "normalization_result": "N/A (DTD rejected without expansion -> quarantine)",
+      "final_processing_disposition": "QUARANTINE_MALFORMED_XML",
+      "checkpoint_disposition": "collected_cp+=True; deliver=False; quarantine=True",
+      "quarantine_category": "HOSTILE_XML",
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-CP-01",
+        "REQ-QRN-02",
+        "REQ-QRN-03",
+        "REQ-QRN-05",
+        "AT-07"
+      ]
+    },
+    {
+      "fixture_id": "E-12-UNEXPECTED-STRUCT",
+      "fixture_filename": "xml_edge_cases/edge_12_unexpected_root_xml.xml",
+      "expected_json_filename": "expected_json/edge_12_unexpected_root_xml.json",
+      "event_id": null,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Well-formed XML with unexpected non-Windows-Event root structure",
+      "normalization_result": "N/A (unexpected non-Event root -> quarantine)",
+      "final_processing_disposition": "QUARANTINE_MISSING_REQUIRED_FIELD",
+      "checkpoint_disposition": "collected_cp+=True; deliver=False; quarantine=True",
+      "quarantine_category": "UNEXPECTED_XML_STRUCTURE",
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-CP-01",
+        "REQ-QRN-02",
+        "REQ-QRN-03",
+        "REQ-QRN-06",
+        "AT-07"
+      ]
+    },
+    {
+      "fixture_id": "E-13-MISSING-REQUIRED",
+      "fixture_filename": "xml_edge_cases/edge_13_missing_required_event_id.xml",
+      "expected_json_filename": "expected_json/edge_13_missing_required_event_id.json",
+      "event_id": null,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Missing required <EventID> and <TimeCreated> elements",
+      "normalization_result": "N/A (missing EventID/TimeCreated -> quarantine)",
+      "final_processing_disposition": "QUARANTINE_MISSING_REQUIRED_FIELD",
+      "checkpoint_disposition": "collected_cp+=True; deliver=False; quarantine=True",
+      "quarantine_category": "MISSING_REQUIRED_FIELD",
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-CP-01",
+        "REQ-QRN-02",
+        "REQ-QRN-03",
+        "REQ-QRN-07",
+        "AT-07"
+      ]
+    },
+    {
+      "fixture_id": "E-14-UNSUPPORTED-VER",
+      "fixture_filename": "xml_edge_cases/edge_14_unsupported_version_4624_v99.xml",
+      "expected_json_filename": "expected_json/edge_14_unsupported_version_4624_v99.json",
+      "event_id": 4624,
+      "channel": "Security",
+      "category": "edge_case",
+      "scenario": "Unsupported event version (<Version>99</Version> on 4624)",
+      "normalization_result": "N/A (Version=99 unsupported -> diagnostic quarantine)",
+      "final_processing_disposition": "DIAGNOSTIC_UNSUPPORTED_VERSION",
+      "checkpoint_disposition": "collected_cp+=True; deliver=False; quarantine=True",
+      "quarantine_category": "UNSUPPORTED_EVENT_VERSION",
+      "validation_status": "STAGE1_STRUCTURE_VALIDATED_PARSER_NOT_RUN",
+      "req_trace_ids": [
+        "REQ-CP-01",
+        "REQ-QRN-02",
+        "REQ-QRN-03",
+        "REQ-S1-08",
+        "AT-07"
+      ]
+    }
+  ]
+}

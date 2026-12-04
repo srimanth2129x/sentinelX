@@ -1,0 +1,33 @@
+{
+  "fixture_id": "E-09B-DUP-REPLAY",
+  "source_xml_file": "xml_edge_cases/edge_09b_4624_duplicate_record_replay.xml",
+  "category": "edge_case",
+  "scenario": "Duplicate record ID pair \u2014 replay of existing (Security, 9109)",
+  "explanation": "Second identical (Security, 9109) arrival; tests local SQLite UNIQUE(channel, record_id) / HTTP 409 idempotent deduplication without double storage or error.",
+  "expected_outcome": "DUPLICATE_IDEMPOTENT",
+  "synthetic_only": true,
+  "runtime_context": {},
+  "checkpoint_disposition": {
+    "channel": "Security",
+    "event_id": 4624,
+    "record_id": 9109,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": false,
+    "quarantine_required": false
+  },
+  "normalized_event": null,
+  "quarantine_record": null,
+  "final_processing_disposition": "DUPLICATE_IDEMPOTENT",
+  "field_normalization_result": "N/A (deduplicated idempotently on (Security, 9109))",
+  "quarantine_category": null,
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_edge_cases/edge_09b_4624_duplicate_record_replay.xml",
+    "req_trace_ids": [
+      "REQ-CP-01",
+      "REQ-QRN-01",
+      "REQ-S1-07",
+      "AT-06"
+    ]
+  }
+}

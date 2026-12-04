@@ -1,0 +1,8 @@
+[package]
+name = "sentineltwin-api-contracts"
+version = "2.0.0"
+edition = "2021"
+description = "SentinelTwin Phase 2 API Request/Response Contracts and Sensor Compatibility DTOs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }

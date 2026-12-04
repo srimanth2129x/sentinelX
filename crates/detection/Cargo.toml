@@ -1,0 +1,14 @@
+[package]
+name = "sentineltwin-detection"
+version = "2.0.0"
+edition = "2021"
+description = "SentinelTwin Phase 2 Native Rust Detection Modules (M6-A: MitreMapper)"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+pyo3 = "0.30"
+sentineltwin-analytics-bridge = { path = "../analytics-bridge" }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

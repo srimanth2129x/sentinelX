@@ -1,0 +1,71 @@
+{
+  "fixture_id": "W-02-4625-FAILED",
+  "source_xml_file": "xml_watched/02_security_4625_failed_logon.xml",
+  "category": "watched",
+  "scenario": "Failed 4625 network logon with Status and IpAddress",
+  "explanation": "Validates Security 4625 ProcessName extraction (fixing Python positional PID bug), Status code preservation, LogonType '3', and RFC 5737 IpAddress.",
+  "expected_outcome": "PERSIST_OR_DELIVER",
+  "synthetic_only": true,
+  "runtime_context": {},
+  "checkpoint_disposition": {
+    "channel": "Security",
+    "event_id": 4625,
+    "record_id": 1002,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": true,
+    "quarantine_required": false
+  },
+  "normalized_event": {
+    "timestamp": "2026-11-11T09:16:00.0000000Z",
+    "event_timestamp": "2026-11-11T09:16:00.0000000Z",
+    "channel": "Security",
+    "source": "Security",
+    "event_id": 4625,
+    "record_id": 1002,
+    "event_type": "failed_logon",
+    "hostname": "WORKSTATION-01.corp.example.local",
+    "computer": "WORKSTATION-01.corp.example.local",
+    "device_id": "ST-DEVICE-TEST0001",
+    "username": "alice.admin",
+    "user": "alice.admin",
+    "process_name": "C:\\Windows\\System32\\lsass.exe",
+    "parent_process": "",
+    "command_line": "",
+    "file_path": "",
+    "source_ip": "203.0.113.77",
+    "destination_ip": "",
+    "destination_port": null,
+    "logon_type": "3",
+    "status": "0xc000006d",
+    "metadata": {
+      "TargetUserSid": "S-1-0-0",
+      "TargetUserName": "alice.admin",
+      "TargetDomainName": "CORP",
+      "Status": "0xc000006d",
+      "FailureReason": "%%2313",
+      "SubStatus": "0xc000006a",
+      "LogonType": "3",
+      "LogonProcessName": "NtLmSsp",
+      "AuthenticationPackageName": "NTLM",
+      "WorkstationName": "ROGUE-SYNTH",
+      "ProcessId": "0x4e4",
+      "ProcessName": "C:\\Windows\\System32\\lsass.exe",
+      "IpAddress": "203.0.113.77",
+      "IpPort": "49210"
+    }
+  },
+  "quarantine_record": null,
+  "final_processing_disposition": "PERSIST_OR_DELIVER",
+  "field_normalization_result": "process_name=lsass.exe, source_ip=\"203.0.113.77\", status=\"0xc000006d\"",
+  "quarantine_category": null,
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_watched/02_security_4625_failed_logon.xml",
+    "req_trace_ids": [
+      "REQ-DEC-D1",
+      "REQ-DEC-D4",
+      "REQ-S1-01",
+      "AT-06"
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+[workspace]
+resolver = "2"
+members = [
+    "apps/server",
+    "crates/analytics-bridge",
+    "crates/api-contracts",
+    "crates/detection",
+    "crates/domain",
+    "crates/ingestion",
+    "crates/risk",
+    "crates/storage",
+]
+exclude = ["sensor-rs"]

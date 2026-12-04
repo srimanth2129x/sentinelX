@@ -1,0 +1,62 @@
+{
+  "fixture_id": "W-07-4698-TASK",
+  "source_xml_file": "xml_watched/07_security_4698_scheduled_task.xml",
+  "category": "watched",
+  "scenario": "Scheduled task created (4698) with XML-escaped TaskContent",
+  "explanation": "Validates Security 4698 scheduled_task_created mapping and XML entity unescaping inside TaskContent without misparsing inner tags as EventData.",
+  "expected_outcome": "PERSIST_OR_DELIVER",
+  "synthetic_only": true,
+  "runtime_context": {},
+  "checkpoint_disposition": {
+    "channel": "Security",
+    "event_id": 4698,
+    "record_id": 1007,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": true,
+    "quarantine_required": false
+  },
+  "normalized_event": {
+    "timestamp": "2026-11-11T09:23:00Z",
+    "event_timestamp": "2026-11-11T09:23:00Z",
+    "channel": "Security",
+    "source": "Security",
+    "event_id": 4698,
+    "record_id": 1007,
+    "event_type": "scheduled_task_created",
+    "hostname": "WORKSTATION-01.corp.example.local",
+    "computer": "WORKSTATION-01.corp.example.local",
+    "device_id": "ST-DEVICE-TEST0001",
+    "username": "alice.admin",
+    "user": "alice.admin",
+    "process_name": "",
+    "parent_process": "",
+    "command_line": "",
+    "file_path": "",
+    "source_ip": null,
+    "destination_ip": "",
+    "destination_port": null,
+    "logon_type": null,
+    "status": "",
+    "metadata": {
+      "SubjectUserSid": "S-1-5-21-0000000001-0000000002-0000000003-1001",
+      "SubjectUserName": "alice.admin",
+      "SubjectDomainName": "CORP",
+      "SubjectLogonId": "0x10a0b0",
+      "TaskName": "\\SyntheticUpdaterTask",
+      "TaskContent": "<Task><Actions><Exec><Command>C:\\Windows\\System32\\cmd.exe</Command></Exec></Actions></Task>"
+    }
+  },
+  "quarantine_record": null,
+  "final_processing_disposition": "PERSIST_OR_DELIVER",
+  "field_normalization_result": "unescaped TaskContent metadata, source_ip=null",
+  "quarantine_category": null,
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_watched/07_security_4698_scheduled_task.xml",
+    "req_trace_ids": [
+      "REQ-DEC-D4",
+      "REQ-S1-01",
+      "AT-06"
+    ]
+  }
+}

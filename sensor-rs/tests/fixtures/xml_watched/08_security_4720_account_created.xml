@@ -1,0 +1,21 @@
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <System>
+    <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-A5BA-3E3B0328C30D}"/>
+    <EventID>4720</EventID>
+    <Version>2</Version>
+    <TimeCreated SystemTime="2026-11-11T09:24:00Z"/>
+    <EventRecordID>1008</EventRecordID>
+    <Channel>Security</Channel>
+    <Computer>WORKSTATION-01.corp.example.local</Computer>
+  </System>
+  <EventData>
+    <Data Name="TargetUserName">svc.synth</Data>
+    <Data Name="TargetDomainName">WORKSTATION-01</Data>
+    <Data Name="TargetSid">S-1-5-21-0000000001-0000000002-0000000003-1099</Data>
+    <Data Name="SubjectUserSid">S-1-5-21-0000000001-0000000002-0000000003-1001</Data>
+    <Data Name="SubjectUserName">alice.admin</Data>
+    <Data Name="SubjectDomainName">CORP</Data>
+    <Data Name="SamAccountName">svc.synth</Data>
+    <Data Name="UserAccountControl">%%2080</Data>
+  </EventData>
+</Event>

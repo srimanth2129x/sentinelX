@@ -1,0 +1,19 @@
+[package]
+name = "sentineltwin-storage"
+version = "2.0.0"
+edition = "2021"
+description = "SentinelTwin Phase 2 PostgreSQL and SQLx Storage Foundation"
+
+[dependencies]
+async-trait = "0.1"
+chrono = { version = "0.4", features = ["serde"] }
+sentineltwin-domain = { path = "../domain" }
+serde_json = "1"
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls", "postgres", "migrate", "macros", "chrono", "uuid", "json"] }
+thiserror = "2"
+tokio = { version = "1", features = ["time"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }

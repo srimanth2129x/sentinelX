@@ -1,0 +1,671 @@
+SENTINELTWIN — PHASE 2 PRODUCT PLANNING BASELINE
+================================================
+
+Document status: APPROVED WORKING BASELINE FOR PHASE 2 PLANNING
+Last updated: 29 November 2026
+Project workspace: D:\sentineltwin\sentineltwin
+Development mode: Local-first; no remote GitHub operations unless separately requested
+
+IMPORTANT DOCUMENT PROVENANCE
+-----------------------------
+This is a newly authored planning baseline derived from technical decisions explicitly
+agreed in the SentinelTwin project conversation. It is not an original Phase 2
+specification previously supplied by the project owner. Requirements not explicitly
+confirmed are marked TBD or identified as assumptions; they must not be silently
+invented during implementation.
+
+IoT PROTECTION IS ON HOLD
+-------------------------
+The separate IoT Protection workstream is explicitly ON HOLD and is excluded from
+this Phase 2 scope. Do not inspect, import, implement, or infer requirements from
+"Add IoT Protection.txt". Do not create IoT-specific modules, database tables,
+detection rules, dashboards, or implementation tasks under this plan. Reopen this
+workstream only after explicit owner authorization.
+
+
+1. PRODUCT OBJECTIVE
+--------------------
+Build SentinelTwin as a startup-grade, central cybersecurity monitoring and
+behavioural-intelligence platform. The system is intended to monitor multiple
+Windows endpoints, collect authorized endpoint telemetry, establish behavioural
+baselines, detect and correlate suspicious activity, produce explainable risk
+assessments, and provide a graph-based view of network relationships and potential
+impact.
+
+The central server must operate independently of the desktop application. The
+Tauri desktop application is an operator client; it must not be the owner of the
+central backend, central database, or endpoint ingestion lifecycle.
+
+The architecture direction is Rust-first. Python is retained as a controlled
+interoperability layer during migration of existing, useful cybersecurity logic.
+
+
+2. APPROVED ARCHITECTURE DECISIONS
+----------------------------------
+
+2.1 Primary language and central backend
+- Primary implementation language: Rust.
+- HTTP API framework: Axum.
+- Asynchronous runtime: Tokio.
+- The central backend is a standalone server process and is independent of Tauri.
+- API handlers should validate requests, enforce authorization, coordinate services,
+  and enqueue work; they must not perform unbounded or CPU-heavy work inline.
+
+2.2 Desktop application
+- Desktop shell: Tauri 2.
+- Desktop UI framework: Leptos.
+- Rust is used for desktop-side integration and operating-system capabilities.
+- The desktop application communicates with the central backend through documented,
+  authenticated APIs and live-update channels.
+- The desktop app must not embed or replace the central Axum server as its production
+  deployment model.
+
+2.3 Database
+- Production database: PostgreSQL.
+- Rust database access: SQLx with asynchronous operations.
+- Database schema changes must be versioned and managed through SQLx migrations.
+- Use a managed connection pool and per-operation/per-request transaction or
+  connection acquisition. Do not create a single shared connection for all requests.
+- SQLite is not the production database for this target architecture.
+- PostgreSQL is not currently installed or configured in the reported local
+  development environment. Foundation work can proceed, but live PostgreSQL
+  connectivity and applying migrations to a live PostgreSQL instance remain BLOCKED
+  until PostgreSQL is installed or a valid connection is provided.
+
+2.4 Python interoperability
+- Use PyO3 as a controlled bridge for reusing existing Python modules during the
+  gradual migration.
+- Initial candidates for reuse through PyO3:
+  - CyberDNA / behavioural baseline logic.
+  - Existing detection and signal-correlation logic.
+  - Explainable risk-scoring logic.
+  - MITRE ATT&CK mapping logic.
+- PyO3 is an interoperability mechanism; it does not automatically make Python
+  execution faster.
+- CPU-heavy Python execution must not run directly on Tokio async runtime threads.
+  Route Python work through bounded blocking workers or a dedicated controlled worker
+  pool, and measure throughput/latency.
+- Define explicit Rust/Python data contracts. Prefer serializable inputs and outputs;
+  avoid leaking Python objects throughout the Rust application.
+- Port Python modules to native Rust selectively, only after correctness/parity tests
+  and performance measurements justify the migration.
+- Do not maintain duplicate active implementations indefinitely. Each migrated module
+  must have an explicit source-of-truth and retirement decision.
+
+2.5 Graph processing and visualization
+- petgraph is the planned Rust graph library candidate for topology and graph
+  algorithms.
+- The existing NetworkX implementation is a migration reference and behavioural
+  baseline.
+- Do not remove NetworkX or claim petgraph parity until graph fixtures, algorithm
+  outputs, and relevant simulations have been compared and tested.
+- Graph visualization is a separate frontend concern. Cytoscape.js may be retained
+  through Leptos/JavaScript interoperability if it remains the best fit; the final
+  rendering integration is TBD and should be benchmarked with representative graph
+  sizes.
+
+2.6 API and live updates
+- Use versioned HTTP APIs, with the new canonical API namespace beginning at
+  /api/v1.
+- Use REST for request/response operations and SSE initially for server-to-client
+  live operator updates where one-way streaming is sufficient.
+- Introduce WebSockets only if a demonstrated requirement needs bidirectional
+  communication.
+- Publish and test API contracts. Do not change sensor behaviour until the new API
+  has demonstrated compatibility against the existing sensor contract.
+
+2.7 Serialization, observability, and diagnostics
+- Use Serde for structured serialization and deserialization.
+- Use tracing for structured logs, spans, and diagnostics.
+- Include correlation/request IDs across API handling and background processing.
+- Implement centralized error responses, health/liveness checks, and readiness checks.
+- Do not log secrets, sensor tokens, authentication credentials, or sensitive event
+  payloads unnecessarily.
+
+
+3. EXISTING PRODUCT CAPABILITIES TO PRESERVE AND MIGRATE
+-------------------------------------------------------
+The following are confirmed capabilities or architectural elements in the existing
+SentinelTwin project. Assess their actual implementation before migration; do not
+assume every feature is production-complete merely because it exists in source code.
+
+3.1 Endpoint telemetry
+- Existing Windows Python sensor collects Windows Event Log and Sysmon telemetry.
+- Existing sensor functionality includes device identity, registration, checkpointing,
+  offline buffering, and communication with the central backend.
+- A Rust sensor source baseline has also been restored locally under sensor-rs/.
+- The Rust sensor is an independent endpoint agent, not a replacement for the central
+  backend or desktop app.
+
+3.2 Event processing
+- Preserve the concepts of ingestion, filtering, noise reduction, normalization,
+  deduplication, and durable event processing.
+- Keep ingestion separate from CPU-intensive analysis.
+- Apply bounded queues, explicit capacity limits, controlled workers, and backpressure.
+- Define failure handling so events are not silently lost when the backend or worker
+  is unavailable.
+
+3.3 CyberDNA
+- Personal behavioural baselines.
+- Peer-group baselines where supported by existing implementation and approved data.
+- Online statistical updates, including existing Welford-based calculations.
+- Behavioural drift/deviation detection.
+
+3.4 Detection and risk
+- Multi-signal correlation.
+- Detection logic based on observable endpoint events.
+- MITRE ATT&CK technique mapping where supported by actual evidence.
+- Explainable, evidence-linked risk scoring.
+- Severity classification and risk triage/gating.
+- Risk outputs should be traceable to the underlying events and signals.
+
+3.5 Digital Twin / graph intelligence
+- Represent observed devices and relationships as a graph model; this is not a literal
+  virtualization of each device.
+- Support topology analysis and risk-gated propagation/impact simulations.
+- Preserve NetworkX behaviour as a reference until Rust graph behaviour is validated.
+
+3.6 Operator console
+- Provide endpoint health, events, alerts, risk explanation, investigation context,
+  and graph-based network visibility.
+- Do not introduce fabricated telemetry or demo values in production paths.
+- Clearly distinguish unavailable data from healthy/zero values.
+
+
+4. SENSOR API COMPATIBILITY REQUIREMENTS
+----------------------------------------
+The existing Python Windows sensor currently expects these endpoint paths:
+- /api/health
+- /api/sensor/register
+- /api/events
+
+The current communication contract also uses device identity and sensor-token headers,
+including X-Device-Id and X-Sensor-Token in the existing implementation.
+
+Requirements:
+- Inspect the actual current sensor source and capture its request/response formats,
+  status codes, authentication headers, retry expectations, and deduplication semantics.
+- Document the current behaviour in an API compatibility contract before changing it.
+- The new canonical API should be versioned under /api/v1.
+- Where necessary, provide compatibility routes/adapters for the existing Python sensor.
+- Do not assume the existing unversioned routes can be removed immediately.
+- Do not modify the protected Python sensor to match the new server during initial
+  foundation work.
+- Do not claim compatibility until contract tests exercise the new backend against
+  representative requests matching the real sensor implementation.
+- Plan any later Rust sensor migration separately and preserve its endpoint-agent role.
+
+
+5. SECURITY REQUIREMENTS
+------------------------
+The following requirements are confirmed architectural expectations. Detailed policy
+values and implementation choices not yet agreed are TBD and must be documented.
+
+5.1 Authentication and authorization
+- Design for authenticated users and endpoint agents.
+- Implement role-based access control (RBAC) before exposing privileged operations.
+- Device registration, authorization, revocation, and token rotation must be explicit
+  security workflows.
+- Never treat a newly registered endpoint as trusted merely because it can connect.
+
+5.2 Organization/tenant isolation
+- The product is intended to support multiple organizations as it matures.
+- Design data access boundaries so one organization's users cannot access another
+  organization's endpoints, events, alerts, or investigations.
+- Tenant isolation must be enforced in service/query authorization, not only by UI
+  filtering.
+- Exact tenancy model, organization roles, and retention policy are TBD and require
+  an explicit design decision before implementation of the full identity model.
+
+5.3 Secrets and configuration
+- No hardcoded production secrets, passwords, signing keys, or reusable sensor tokens.
+- Use environment-based configuration for local development and an appropriate
+  production secret-management mechanism when deployment is selected.
+- Keep real .env files and local credentials out of version control.
+- Provide placeholder-only example configuration.
+- Production startup must fail closed when mandatory secrets/configuration are absent
+  or invalid; no predictable fallback credentials.
+- Never include secret values in logs, frontend bundles, error responses, or examples.
+- Exact key names, rotation policy, and eventual secret manager are TBD.
+
+5.4 Network/API protection
+- Validate all external inputs and enforce request size/batch limits.
+- Configure CORS with an explicit allowlist for the operator client origins that need
+  browser access; do not use unrestricted wildcard origins with credentials.
+- Use secure transport for production deployment. TLS termination and certificate
+  management details are TBD until the deployment model is selected.
+- Avoid SSRF and unsafe URL handling in features that accept user-configurable remote
+  addresses.
+- Apply rate limits and abuse controls after expected traffic characteristics are
+  measured and documented.
+
+5.5 Auditability and evidence
+- Record security-relevant administrative actions.
+- Preserve event provenance and explainability from observed event to detection,
+  risk score, alert, and graph/simulation result.
+- Define evidence retention, tamper-resistance, and audit retention policies as TBD.
+
+
+6. PERFORMANCE AND RELIABILITY REQUIREMENTS
+-------------------------------------------
+- Keep Axum request handlers non-blocking and short-lived.
+- Use Tokio for asynchronous network and database I/O.
+- Use bounded queues and explicit worker concurrency; never allow unbounded event
+  accumulation.
+- Apply backpressure and report overload/rejection conditions explicitly.
+- Batch sensor ingestion where compatible with the existing agent contract.
+- Make ingestion idempotent where event identifiers permit it; preserve deduplication
+  guarantees.
+- Use SQLx connection pooling with measured pool sizing and timeout settings.
+- Use transactions for operations that must remain consistent.
+- Isolate PyO3 calls and CPU-intensive analysis from Tokio runtime threads.
+- Measure queue depth, processing latency, event throughput, database latency, worker
+  saturation, and memory consumption.
+- Do not introduce Redis, Kubernetes, microservices, or distributed infrastructure
+  without a measured requirement and an approved design decision.
+- Performance targets (events/second, endpoint count, latency SLOs, retention size,
+  graph-size limits) are TBD and must be established through load testing and product
+  expectations rather than invented.
+
+
+7. TARGET REPOSITORY ORGANIZATION
+---------------------------------
+The following is a proposed organization for new Rust-first application code. It is
+not authorization to move or delete existing directories during the foundation
+milestone.
+
+sentinelX/
+  apps/
+    server/                 # Central Axum/Tokio backend
+    desktop/                # Tauri 2 + Leptos operator application
+  crates/
+    domain/                 # Shared domain types and core contracts
+    api-contracts/          # Versioned request/response contracts
+    ingestion/              # Event validation, queueing, and orchestration
+    storage/                # SQLx repositories and persistence
+    analytics-bridge/       # PyO3 integration boundary
+    detection/              # Native Rust detection modules as ported
+    risk/                   # Native Rust risk modules as ported
+    graph/                  # petgraph implementation after parity validation
+  sensor-rs/                # Existing recovered Rust endpoint sensor baseline
+  sensor/                   # Existing Python sensor migration baseline
+  backend/                  # Existing Flask backend migration reference
+  frontend/                 # Existing React frontend migration reference
+  release/                  # Existing sensor release artifacts until replacement
+  docs/
+    architecture/
+    requirements/
+    decisions/
+  scripts/
+  tests/
+
+The exact crate boundaries and workspace layout should be finalized during the
+repository foundation design. Avoid creating empty abstractions without a real use.
+Do not move protected legacy components in Milestone 1.
+
+
+8. MILESTONES AND IMPLEMENTATION SEQUENCE
+-----------------------------------------
+
+MILESTONE 0 — BASELINE AND LOCAL WORKSPACE SAFETY
+Objective:
+- Establish the current local baseline and protect recovered work before coding.
+Tasks:
+- Inspect git status and all existing local changes.
+- Create a dedicated local feature branch from the correct baseline without losing
+  untracked files.
+- Record the existing sensor source and binary hashes for later comparison.
+- Review current Rust sensor Cargo workspace and source structure without modifying it.
+- Record current Python sensor API expectations and legacy service boundaries.
+Acceptance:
+- No user work is lost.
+- Protected assets are unchanged.
+- Branch and working-tree state are recorded.
+- No destructive Git commands are used.
+
+MILESTONE 1 — RUST SERVER FOUNDATION
+Objective:
+- Establish the independent Axum/Tokio server foundation.
+Tasks:
+- Create the minimal Rust workspace/application structure.
+- Implement Axum application initialization and route organization.
+- Implement environment-based settings and validation.
+- Add tracing-based structured logging and request/correlation IDs.
+- Add centralized error handling and explicit CORS configuration.
+- Add API version routing beginning with /api/v1.
+- Add liveness and readiness health endpoints.
+- Add graceful startup/shutdown lifecycle handling.
+- Add unit tests for routing, config, errors, health, and request IDs.
+Acceptance:
+- Server starts in the supported local development mode.
+- Health endpoints return truthful status.
+- Invalid configuration fails safely.
+- No sensitive data appears in logs or errors.
+- Existing protected files remain unchanged.
+
+MILESTONE 2 — POSTGRESQL AND SQLX FOUNDATION
+Objective:
+- Establish production database access and migration infrastructure.
+Tasks:
+- Configure SQLx for asynchronous PostgreSQL access.
+- Implement a managed connection pool with validated configuration.
+- Add repository/query boundaries and transaction handling patterns.
+- Add versioned SQLx migrations and test database setup instructions.
+- Avoid speculative domain tables; add only schema necessary for an approved feature.
+- Add database failure/readiness tests using controlled test dependencies where
+  live PostgreSQL is unavailable.
+Acceptance:
+- SQLx configuration and migration structure are valid.
+- Unit tests cover database dependency/error paths.
+- Live PostgreSQL connection and migration application are explicitly reported as
+  BLOCKED until PostgreSQL is installed/configured locally.
+- Do not substitute SQLite as production storage.
+
+MILESTONE 3 — IDENTITY, ORGANIZATIONS, RBAC, AND DEVICE TRUST
+Objective:
+- Build safe identity and endpoint authorization foundations.
+Tasks:
+- Define users, organizations, roles, permissions, devices, and device trust states
+  based on approved requirements.
+- Implement authentication and authorization middleware.
+- Enforce tenant scoping in service and repository layers.
+- Implement device registration, pending/authorized/revoked lifecycle, and device-
+  bound credentials.
+- Design credential rotation/revocation and audit events.
+Acceptance:
+- Unauthorized users and devices are rejected.
+- Cross-tenant access tests pass.
+- Revoked device credentials cannot ingest telemetry.
+- No default or hardcoded credentials exist.
+
+MILESTONE 4 — VERSIONED TELEMETRY INGESTION
+Objective:
+- Receive telemetry safely from existing and future endpoint agents.
+Tasks:
+- Implement versioned sensor APIs and any temporary legacy compatibility routes.
+- Validate event schemas and device identity.
+- Add batch limits, idempotency/deduplication, and durable ingestion semantics.
+- Add bounded queues, worker supervision, retry/failure handling, and backpressure.
+- Add contract tests using the real existing Python sensor request/response contract.
+- Keep the existing Python and Rust sensor source baselines untouched until the new
+  server passes compatibility tests.
+Acceptance:
+- Sensor registration, authorization, event submission, and replay behaviours are
+  verified by contract tests.
+- Queue saturation is handled predictably.
+- Events are not silently discarded.
+- Compatibility limitations are documented.
+
+MILESTONE 5 — PYTHON INTELLIGENCE BRIDGE WITH PyO3
+Objective:
+- Reuse the existing Python cybersecurity intelligence without creating a second
+  Python web backend.
+Tasks:
+- Define typed Rust data contracts for Python module inputs and outputs.
+- Build a dedicated PyO3 bridge crate/module.
+- Integrate CyberDNA, detection, risk, and MITRE mapping incrementally.
+- Execute CPU-heavy Python work through bounded blocking workers away from Tokio
+  async runtime threads.
+- Handle Python exceptions and invalid results safely.
+- Add tests comparing Rust-side contracts and Python module outputs.
+- Measure bridge overhead, concurrency, throughput, and memory use.
+Acceptance:
+- PyO3 calls are isolated behind an explicit service boundary.
+- No Python execution blocks Axum async request threads.
+- Results are reproducible and tested against existing Python behaviour.
+- Packaging/runtime dependencies for the embedded Python environment are documented.
+
+MILESTONE 6 — GRADUAL NATIVE RUST INTELLIGENCE MIGRATION
+Objective:
+- Port high-value or performance-critical intelligence modules from Python to Rust.
+Tasks:
+- Select modules based on measured bottlenecks and migration value.
+- Port one module at a time.
+- Create golden test datasets and output-parity tests against the Python baseline.
+- Benchmark correctness, throughput, latency, and memory use.
+- Switch the source of truth only after acceptance criteria pass.
+- Retire corresponding Python bridge calls only after parity and rollback are proven.
+Acceptance:
+- Each migrated module has documented parity results.
+- No silent behavioural regressions.
+- Python dependencies are removed only when genuinely unused.
+
+MILESTONE 7 — GRAPH AND DIGITAL TWIN MIGRATION
+Objective:
+- Establish native Rust graph processing while preserving current behaviour.
+Tasks:
+- Capture representative NetworkX graph fixtures and simulation scenarios.
+- Evaluate petgraph data structures and algorithms against those fixtures.
+- Port topology ingestion, relationships, risk-gated simulation, and impact paths.
+- Compare graph outputs and path/score results against the existing implementation.
+- Keep visualization contracts independent of the graph engine.
+- Benchmark rendering options, including Cytoscape.js interoperability with Leptos.
+Acceptance:
+- Graph algorithm parity is demonstrated for supported scenarios.
+- Large graph handling is measured.
+- Legacy NetworkX code is retained until replacement is approved.
+
+MILESTONE 8 — TAURI 2 + LEPTOS OPERATOR DESKTOP
+Objective:
+- Build the native operator application as a separate client of the central server.
+Tasks:
+- Establish Tauri 2 desktop project and Leptos UI.
+- Implement authenticated API client and session handling.
+- Build operator navigation and core screens from real backend data.
+- Integrate SSE for live event/alert/device updates where appropriate.
+- Add graph visualization using the selected graph-rendering integration.
+- Use Tauri commands only for justified local desktop capabilities.
+Acceptance:
+- Desktop app runs independently of the central server process lifecycle.
+- It displays actual API data and clear loading/error/empty states.
+- Privileged actions are enforced by the server, not trusted to UI visibility.
+
+MILESTONE 9 — ENDPOINT AGENT INTEGRATION AND RELEASE HARDENING
+Objective:
+- Validate the Rust sensor and create repeatable release/deployment procedures.
+Tasks:
+- Compare the recovered Rust sensor baseline with the current Python sensor contract.
+- Integrate the Rust sensor only after the new API contract and device trust flow pass.
+- Preserve the ability to use the current Python sensor during migration.
+- Create reproducible builds, versioned packages, checksums, and release notes.
+- Remove stale environment-specific configuration from distributable artifacts.
+- Perform security, load, failure-recovery, and upgrade tests.
+Acceptance:
+- Endpoint installation and registration work on clean test machines.
+- Offline buffering/replay and duplicate handling are verified.
+- Release artifacts contain no embedded developer LAN IPs or credentials.
+- Rollback and upgrade procedures are documented.
+
+
+9. TESTING AND QUALITY STRATEGY
+-------------------------------
+- Unit tests for pure domain logic, validation, serialization, and algorithms.
+- Integration tests for Axum routes, SQLx repositories, and worker processing.
+- Contract tests for the current Python sensor and new versioned API.
+- Golden/parity tests for Python-to-Rust CyberDNA, risk, detection, and graph ports.
+- Security tests for authentication, RBAC, tenant isolation, device trust, and secret
+  handling.
+- Failure tests for database outage, worker failure, network loss, retry, queue
+  saturation, and offline replay.
+- Load tests for event throughput, latency, memory use, queue depth, and database pool
+  saturation.
+- Desktop end-to-end tests for authentication, navigation, live updates, and operator
+  workflows.
+- Record exact commands, test environment, pass/fail counts, and known skips.
+- Never claim a test passed if it was not executed.
+
+PostgreSQL test status:
+- Local PostgreSQL availability was checked and not found in the reported environment.
+- Unit tests and isolated tests may proceed with test doubles/dependency overrides.
+- Tests requiring a live PostgreSQL server and actual migration application must be
+  marked BLOCKED until a local PostgreSQL installation or valid test connection is
+  available.
+- A substitute database must not be presented as proof of PostgreSQL compatibility.
+
+
+10. REPOSITORY AND WORKSPACE PRESERVATION RULES
+-----------------------------------------------
+Local workspace:
+D:\sentineltwin\sentineltwin
+
+The following are protected migration/recovery baselines and must not be deleted,
+reset, cleaned, reformatted, or modified as part of unrelated foundation work:
+- sensor-rs/ — recovered Rust sensor source baseline (83 non-target files at the
+  time of recovery).
+- sensor-rs/target/ — existing local Rust build output; preserve it unless separately
+  authorized.
+- release/SentinelTwin-Sensor.exe — restored existing Python sensor executable.
+- sensor/ — existing Python Windows sensor source and behaviour.
+- backend/ — existing Flask backend migration reference.
+- frontend/ — existing React frontend migration reference.
+- Existing database and local data directories, including data/.
+
+The recovered sensor-rs/ directory is currently untracked in the reported local
+working tree. Do not stage or commit it as a side effect of Phase 2 setup. Any future
+addition, commit, relocation, or modification of that baseline requires a separate,
+explicitly approved task.
+
+Git safety:
+- Inspect git status before every implementation task.
+- Use a dedicated local feature branch for new work.
+- Do not commit directly to main.
+- Do not perform GitHub remote operations unless explicitly requested.
+- Do not use git reset --hard, git clean, forced checkout, or force push.
+- Do not overwrite, discard, or silently stage existing user changes.
+- Review the diff and status after each milestone.
+- Keep commits scoped to the new milestone and exclude protected untracked assets.
+
+
+11. CONFIRMED DECISIONS, ASSUMPTIONS, AND TBD ITEMS
+--------------------------------------------------
+
+CONFIRMED DECISIONS
+- SentinelTwin is being developed as a startup product, not only as a demo.
+- The product uses a central server that is independent of its desktop client.
+- Rust is the primary language for the new central backend and desktop application.
+- Axum + Tokio is the backend direction.
+- Tauri 2 + Leptos is the desktop direction.
+- PostgreSQL + SQLx is the production storage direction.
+- PyO3 is the controlled bridge for gradual reuse/migration of existing Python
+  intelligence modules.
+- petgraph is the planned Rust graph-engine candidate, subject to parity testing.
+- The Rust sensor is an independent endpoint agent.
+- API compatibility with the existing Python sensor must be preserved until tests
+  demonstrate that migration is safe.
+- Bounded queues/workers, SSE initially, structured logging, secure configuration,
+  health/readiness, and versioned APIs are part of the intended foundation.
+- IoT Protection is on hold and excluded.
+- Development is local-first; remote GitHub operations are not part of routine tasks.
+
+
+ADDITIONAL CONFIRMED PHASE 2 DECISIONS — SENSOR OPERATIONS AND DELIVERY
+- Phase 2 rollout is enterprise-first; individual-user support may follow later.
+- The Rust Windows sensor runs as a Windows Service from the first release and runs
+  as LocalSystem. The installer installs and removes the service, and the service
+  starts automatically with Windows.
+- Operators can start and stop the service from the desktop application. The app
+  reports service state and the latest error, and provides Start/Retry actions.
+- The app communicates with the service through a restricted local named pipe.
+  Windows Service Recovery restarts the service after failures; after a limited
+  number of attempts it stops retrying and clearly reports the failure.
+- Initial collection uses the existing Windows Event Log and Sysmon channels;
+  additional channels can be added incrementally.
+- Events remain queued until backend acknowledgement. Queue limits and retention
+  are centrally configured by the enterprise administrator through authenticated,
+  versioned policy. Sensors validate and apply policy updates automatically while
+  running, periodically poll for updates, and fetch the latest policy at registration
+  or reconnection. If the backend is unavailable, the last valid policy remains in
+  effect.
+- When the local queue reaches its configured limit, collection pauses and reports
+  the capacity issue; unacknowledged events are not silently discarded. Collection
+  resumes automatically after capacity becomes available, using a lower resume
+  threshold to avoid rapid pause/resume cycling.
+- An endpoint may relay another endpoint's batches across networks under enterprise
+  policy. Sensors discover and select from the currently approved relay pool, checking
+  actual backend connectivity. If no relay can deliver, the originating sensor keeps
+  its queued batches and retries later.
+- Relays may temporarily store other endpoints' batches in encrypted, bounded storage.
+  Storage limits, retention, and policy updates are centrally managed. A full relay
+  stops accepting batches and reports the condition; the originating endpoint retains
+  its copy and may try another relay.
+- The originating sensor attaches severity and priority metadata to each batch.
+  Relays preserve original device identity and event data; batches are deduplicated
+  by ID.
+- Relay eligibility and delivery priority are determined dynamically from severity
+  and current conditions. High-severity events receive priority, and waiting time
+  also raises priority. At configured age thresholds, priority jumps to a higher level
+  rather than increasing gradually. This escalation applies to both direct backend
+  delivery and relay forwarding.
+- Delivery retries continue until backend acknowledgement, with increasing retry
+  intervals, subject to queue limits and retention policy.
+- Exact retry counts and intervals, queue and relay storage limits, retention periods,
+  queue resume threshold, policy polling interval, and severity/age escalation
+  thresholds remain TBD. They must be configurable policy values and must not be
+  guessed as fixed constants.
+ASSUMPTIONS TO VALIDATE
+- The first deployment model is a central service receiving telemetry from multiple
+  Windows endpoints, with a Tauri operator client.
+- Initial deployments may begin with a small number of endpoints before scaling.
+- The existing Python intelligence modules can be imported/embedded through PyO3
+  once their package/runtime dependencies are understood.
+- The existing Windows sensor API behaviour can be captured and supported through
+  versioned compatibility adapters.
+
+TBD — DO NOT INVENT
+- Target number of organizations, users, and endpoints for first release.
+- Event throughput and latency service-level objectives.
+- Data retention, archival, and deletion policies.
+- Multi-region/high availability requirements.
+- Cloud provider and production deployment topology.
+- TLS termination, certificate lifecycle, and external access model.
+- Exact authentication standard, token lifetimes, MFA, and account recovery policy.
+- Organization roles and fine-grained permission matrix.
+- Billing, licensing, subscription, and tenant provisioning.
+- Final graph visualization integration and large-graph rendering thresholds.
+- Final choice of Rust sensor packaging/update mechanism.
+- Which Python intelligence modules must remain available long-term.
+- Exact Python runtime embedding/distribution strategy for PyO3.
+- Numeric performance and capacity targets.
+
+
+12. OUT OF SCOPE
+----------------
+- IoT Protection workstream and all requirements associated with it.
+- Building IoT-specific detection or device-protection functionality.
+- Replacing the existing Python sensor before the new implementation is verified.
+- Deleting the legacy Flask backend or React frontend before migration parity.
+- Removing NetworkX before petgraph parity testing.
+- Immediate rewrite of every Python module into Rust.
+- Kubernetes, microservices, Redis, or distributed infrastructure without an approved
+  requirement.
+- Unrequested GitHub remote changes, publishing, releases, or pushes.
+
+
+13. MILESTONE COMPLETION GATES
+------------------------------
+A milestone is not complete merely because code has been generated. Completion requires:
+1. The scope and requirements for that milestone are documented.
+2. The implementation matches the approved architecture.
+3. Relevant tests are executed and actual results are recorded.
+4. Security and failure paths are reviewed.
+5. Protected assets are verified unchanged.
+6. The Git diff and working-tree status are reviewed.
+7. Known limitations and blocked dependencies are clearly reported.
+8. Any schema/API/behaviour changes are documented.
+9. The project owner reviews the milestone report before the next high-risk migration
+   stage begins.
+
+
+14. IMMEDIATE NEXT ACTION
+-------------------------
+After this planning baseline is placed in the repository root and reviewed:
+- Inspect local Git status and preserve the untracked recovered sensor-rs/ baseline.
+- Create a dedicated local feature branch without staging or committing protected files.
+- Begin only the Rust server foundation milestone (Axum + Tokio, configuration,
+  tracing, health/readiness, errors, request IDs, CORS, and API versioning).
+- Establish PostgreSQL/SQLx migration infrastructure, but report live PostgreSQL
+  connection and applied migrations as BLOCKED until PostgreSQL is available.
+- Do not begin the full desktop, sensor, PyO3 intelligence migration, or graph port
+  until their respective milestones are authorized by the owner.
+
+END OF PHASE 2 PLANNING BASELINE

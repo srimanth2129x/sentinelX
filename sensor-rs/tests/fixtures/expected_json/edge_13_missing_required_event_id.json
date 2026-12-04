@@ -1,0 +1,52 @@
+{
+  "fixture_id": "E-13-MISSING-REQUIRED",
+  "source_xml_file": "xml_edge_cases/edge_13_missing_required_event_id.xml",
+  "category": "edge_case",
+  "scenario": "Missing required <EventID> and <TimeCreated> elements",
+  "explanation": "Tests Correction 2 missing required field rule: missing EventID and TimeCreated must trigger durable MISSING_REQUIRED_FIELD quarantine preserving recoverable channel and record_id 9113 without inventing defaults.",
+  "expected_outcome": "QUARANTINE_MISSING_REQUIRED_FIELD",
+  "synthetic_only": true,
+  "runtime_context": {},
+  "checkpoint_disposition": {
+    "channel": "Security",
+    "event_id": null,
+    "record_id": 9113,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": false,
+    "quarantine_required": true
+  },
+  "normalized_event": null,
+  "quarantine_record": {
+    "channel": "Security",
+    "record_id": 9113,
+    "event_id": null,
+    "event_timestamp": null,
+    "error_category": "MISSING_REQUIRED_FIELD",
+    "parser_error_nonempty": true,
+    "raw_xml_preserved": true,
+    "raw_xml_bytes": 479,
+    "raw_xml_sha256": "79e4b5b31566debe8babf6978bea33f3edc6565e5004308cbc4f479537bf58ce",
+    "raw_xml_bounded_max_bytes": 65536,
+    "quarantined_at_utc_z_required": true
+  },
+  "final_processing_disposition": "QUARANTINE_MISSING_REQUIRED_FIELD",
+  "field_normalization_result": "N/A (missing EventID/TimeCreated -> quarantine)",
+  "quarantine_category": "MISSING_REQUIRED_FIELD",
+  "quarantine_verification": {
+    "durable_quarantine_required": true,
+    "record_id_recovery_required": true,
+    "quarantine_transaction_commit_required": true,
+    "collected_cp_advances_only_after_quarantine_commit": true
+  },
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_edge_cases/edge_13_missing_required_event_id.xml",
+    "req_trace_ids": [
+      "REQ-CP-01",
+      "REQ-QRN-02",
+      "REQ-QRN-03",
+      "REQ-QRN-07",
+      "AT-07"
+    ]
+  }
+}

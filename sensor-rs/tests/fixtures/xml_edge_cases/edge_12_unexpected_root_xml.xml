@@ -1,0 +1,4 @@
+<UnexpectedVendorEnvelope version="1">
+  <Header><Channel>Security</Channel><Record>9112</Record></Header>
+  <Payload><Actor>alice.admin</Actor></Payload>
+</UnexpectedVendorEnvelope>

@@ -1,0 +1,27 @@
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <System>
+    <Provider Name="Microsoft-Windows-Security-Auditing" Guid="{54849625-5478-4994-A5BA-3E3B0328C30D}"/>
+    <EventID>4625</EventID>
+    <Version>2</Version>
+    <TimeCreated SystemTime="2026-11-11T09:16:00.0000000Z"/>
+    <EventRecordID>1002</EventRecordID>
+    <Channel>Security</Channel>
+    <Computer>WORKSTATION-01.corp.example.local</Computer>
+  </System>
+  <EventData>
+    <Data Name="TargetUserSid">S-1-0-0</Data>
+    <Data Name="TargetUserName">alice.admin</Data>
+    <Data Name="TargetDomainName">CORP</Data>
+    <Data Name="Status">0xc000006d</Data>
+    <Data Name="FailureReason">%%2313</Data>
+    <Data Name="SubStatus">0xc000006a</Data>
+    <Data Name="LogonType">3</Data>
+    <Data Name="LogonProcessName">NtLmSsp</Data>
+    <Data Name="AuthenticationPackageName">NTLM</Data>
+    <Data Name="WorkstationName">ROGUE-SYNTH</Data>
+    <Data Name="ProcessId">0x4e4</Data>
+    <Data Name="ProcessName">C:\Windows\System32\lsass.exe</Data>
+    <Data Name="IpAddress">203.0.113.77</Data>
+    <Data Name="IpPort">49210</Data>
+  </EventData>
+</Event>

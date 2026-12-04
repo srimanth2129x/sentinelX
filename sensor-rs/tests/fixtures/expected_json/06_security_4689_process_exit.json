@@ -1,0 +1,63 @@
+{
+  "fixture_id": "W-06-4689-EXIT",
+  "source_xml_file": "xml_watched/06_security_4689_process_exit.xml",
+  "category": "watched",
+  "scenario": "Process exit (4689) with Status code",
+  "explanation": "Validates Security 4689 process_exit extraction including ProcessName, SubjectUserName, Status '0x0', and null source_ip.",
+  "expected_outcome": "PERSIST_OR_DELIVER",
+  "synthetic_only": true,
+  "runtime_context": {},
+  "checkpoint_disposition": {
+    "channel": "Security",
+    "event_id": 4689,
+    "record_id": 1006,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": true,
+    "quarantine_required": false
+  },
+  "normalized_event": {
+    "timestamp": "2026-11-11T09:22:05Z",
+    "event_timestamp": "2026-11-11T09:22:05Z",
+    "channel": "Security",
+    "source": "Security",
+    "event_id": 4689,
+    "record_id": 1006,
+    "event_type": "process_exit",
+    "hostname": "WORKSTATION-01.corp.example.local",
+    "computer": "WORKSTATION-01.corp.example.local",
+    "device_id": "ST-DEVICE-TEST0001",
+    "username": "bob.analyst",
+    "user": "bob.analyst",
+    "process_name": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    "parent_process": "",
+    "command_line": "",
+    "file_path": "",
+    "source_ip": null,
+    "destination_ip": "",
+    "destination_port": null,
+    "logon_type": null,
+    "status": "0x0",
+    "metadata": {
+      "SubjectUserSid": "S-1-5-21-0000000001-0000000002-0000000003-1002",
+      "SubjectUserName": "bob.analyst",
+      "SubjectDomainName": "CORP",
+      "SubjectLogonId": "0x98ab",
+      "Status": "0x0",
+      "ProcessId": "0x2100",
+      "ProcessName": "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+    }
+  },
+  "quarantine_record": null,
+  "final_processing_disposition": "PERSIST_OR_DELIVER",
+  "field_normalization_result": "status=\"0x0\", source_ip=null",
+  "quarantine_category": null,
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_watched/06_security_4689_process_exit.xml",
+    "req_trace_ids": [
+      "REQ-DEC-D4",
+      "REQ-S1-01",
+      "AT-06"
+    ]
+  }
+}

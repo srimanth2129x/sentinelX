@@ -1,0 +1,64 @@
+{
+  "fixture_id": "W-15-SYSMON-22",
+  "source_xml_file": "xml_watched/15_sysmon_22_dns_query.xml",
+  "category": "watched",
+  "scenario": "Sysmon DNS query (ID 22)",
+  "explanation": "Validates Sysmon ID 22 extraction of QueryStatus -> status, QueryName/QueryResults inside metadata, Image -> process_name, and null source_ip.",
+  "expected_outcome": "PERSIST_OR_DELIVER",
+  "synthetic_only": true,
+  "runtime_context": {},
+  "checkpoint_disposition": {
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "event_id": 22,
+    "record_id": 2004,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": true,
+    "quarantine_required": false
+  },
+  "normalized_event": {
+    "timestamp": "2026-11-11T09:31:00Z",
+    "event_timestamp": "2026-11-11T09:31:00Z",
+    "channel": "Microsoft-Windows-Sysmon/Operational",
+    "source": "Sysmon",
+    "event_id": 22,
+    "record_id": 2004,
+    "event_type": "dns_query",
+    "hostname": "WORKSTATION-01.corp.example.local",
+    "computer": "WORKSTATION-01.corp.example.local",
+    "device_id": "ST-DEVICE-TEST0001",
+    "username": "CORP\\bob.analyst",
+    "user": "CORP\\bob.analyst",
+    "process_name": "C:\\Windows\\System32\\curl.exe",
+    "parent_process": "",
+    "command_line": "",
+    "file_path": "",
+    "source_ip": null,
+    "destination_ip": "",
+    "destination_port": null,
+    "logon_type": null,
+    "status": "0",
+    "metadata": {
+      "UtcTime": "2026-11-11 09:31:00.000",
+      "ProcessGuid": "{00000000-0000-0000-0000-000000000001}",
+      "ProcessId": "4112",
+      "QueryName": "c2.example.invalid",
+      "QueryStatus": "0",
+      "QueryResults": "::ffff:198.51.100.42;",
+      "Image": "C:\\Windows\\System32\\curl.exe",
+      "User": "CORP\\bob.analyst"
+    }
+  },
+  "quarantine_record": null,
+  "final_processing_disposition": "PERSIST_OR_DELIVER",
+  "field_normalization_result": "QueryName/QueryResults in metadata, status=\"0\", source_ip=null",
+  "quarantine_category": null,
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_watched/15_sysmon_22_dns_query.xml",
+    "req_trace_ids": [
+      "REQ-DEC-D4",
+      "REQ-S1-01",
+      "AT-06"
+    ]
+  }
+}

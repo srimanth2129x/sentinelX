@@ -1,0 +1,62 @@
+{
+  "fixture_id": "E-04-4688-MISS-OPT",
+  "source_xml_file": "xml_edge_cases/edge_04_4688_missing_optional_fields.xml",
+  "category": "edge_case",
+  "scenario": "Missing optional CommandLine and ParentProcessName on 4688",
+  "explanation": "Tests normalization when optional fields (CommandLine / ParentProcessName when GPO disabled) are absent: emits empty strings cleanly without invention or panic.",
+  "expected_outcome": "PERSIST_OR_DELIVER",
+  "synthetic_only": true,
+  "runtime_context": {},
+  "checkpoint_disposition": {
+    "channel": "Security",
+    "event_id": 4688,
+    "record_id": 9104,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": true,
+    "quarantine_required": false
+  },
+  "normalized_event": {
+    "timestamp": "2026-11-11T10:03:00Z",
+    "event_timestamp": "2026-11-11T10:03:00Z",
+    "channel": "Security",
+    "source": "Security",
+    "event_id": 4688,
+    "record_id": 9104,
+    "event_type": "process_creation",
+    "hostname": "WORKSTATION-01.corp.example.local",
+    "computer": "WORKSTATION-01.corp.example.local",
+    "device_id": "ST-DEVICE-TEST0001",
+    "username": "bob.analyst",
+    "user": "bob.analyst",
+    "process_name": "C:\\Windows\\System32\\notepad.exe",
+    "parent_process": "",
+    "command_line": "",
+    "file_path": "",
+    "source_ip": null,
+    "destination_ip": "",
+    "destination_port": null,
+    "logon_type": null,
+    "status": "",
+    "metadata": {
+      "SubjectUserSid": "S-1-5-21-0000000001-0000000002-0000000003-1002",
+      "SubjectUserName": "bob.analyst",
+      "SubjectDomainName": "CORP",
+      "NewProcessId": "0x3100",
+      "NewProcessName": "C:\\Windows\\System32\\notepad.exe",
+      "ProcessId": "0x1800"
+    }
+  },
+  "quarantine_record": null,
+  "final_processing_disposition": "PERSIST_OR_DELIVER",
+  "field_normalization_result": "command_line=\"\", parent_process=\"\" (missing optional fields)",
+  "quarantine_category": null,
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_edge_cases/edge_04_4688_missing_optional_fields.xml",
+    "req_trace_ids": [
+      "REQ-QRN-01",
+      "REQ-S1-02",
+      "AT-06"
+    ]
+  }
+}

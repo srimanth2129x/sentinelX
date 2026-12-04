@@ -1,0 +1,63 @@
+{
+  "fixture_id": "E-05-4624-HOST-FALLBACK",
+  "source_xml_file": "xml_edge_cases/edge_05_4624_blank_computer_fallback.xml",
+  "category": "edge_case",
+  "scenario": "Whitespace-only <Computer> triggers OS hostname fallback (D2)",
+  "explanation": "Tests Decision D2: when XML <Computer> is blank/whitespace, normalizer falls back to local OS hostname provided in parser context.",
+  "expected_outcome": "PERSIST_OR_DELIVER",
+  "synthetic_only": true,
+  "runtime_context": {
+    "os_hostname_fallback": "WORKSTATION-LOCAL-FALLBACK"
+  },
+  "checkpoint_disposition": {
+    "channel": "Security",
+    "event_id": 4624,
+    "record_id": 9105,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": true,
+    "quarantine_required": false
+  },
+  "normalized_event": {
+    "timestamp": "2026-11-11T10:04:00Z",
+    "event_timestamp": "2026-11-11T10:04:00Z",
+    "channel": "Security",
+    "source": "Security",
+    "event_id": 4624,
+    "record_id": 9105,
+    "event_type": "logon",
+    "hostname": "WORKSTATION-LOCAL-FALLBACK",
+    "computer": "WORKSTATION-LOCAL-FALLBACK",
+    "device_id": "ST-DEVICE-TEST0001",
+    "username": "alice.admin",
+    "user": "alice.admin",
+    "process_name": "C:\\Windows\\System32\\svchost.exe",
+    "parent_process": "",
+    "command_line": "",
+    "file_path": "",
+    "source_ip": "198.51.100.42",
+    "destination_ip": "",
+    "destination_port": null,
+    "logon_type": "3",
+    "status": "",
+    "metadata": {
+      "TargetUserName": "alice.admin",
+      "LogonType": "3",
+      "ProcessName": "C:\\Windows\\System32\\svchost.exe",
+      "IpAddress": "198.51.100.42"
+    }
+  },
+  "quarantine_record": null,
+  "final_processing_disposition": "PERSIST_OR_DELIVER",
+  "field_normalization_result": "hostname/computer=OS fallback (blank <Computer>)",
+  "quarantine_category": null,
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_edge_cases/edge_05_4624_blank_computer_fallback.xml",
+    "req_trace_ids": [
+      "REQ-DEC-D2",
+      "REQ-QRN-01",
+      "REQ-S1-02",
+      "AT-06"
+    ]
+  }
+}

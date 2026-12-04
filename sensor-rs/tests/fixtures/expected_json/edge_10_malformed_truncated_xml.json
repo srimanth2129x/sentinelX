@@ -1,0 +1,55 @@
+{
+  "fixture_id": "E-10-MALFORMED-XML",
+  "source_xml_file": "xml_edge_cases/edge_10_malformed_truncated_xml.xml",
+  "category": "edge_case",
+  "scenario": "Malformed truncated XML (unclosed tags)",
+  "explanation": "Tests Correction 2: truncated XML fails parsing cleanly without panic and durably quarantines diagnostics (preserving recoverable channel/record_id & bounded XML) while advancing collected_cp.",
+  "expected_outcome": "QUARANTINE_MALFORMED_XML",
+  "synthetic_only": true,
+  "runtime_context": {
+    "wevtapi_channel_hint": "Security",
+    "wevtapi_record_id_hint": 9110
+  },
+  "checkpoint_disposition": {
+    "channel": "Security",
+    "event_id": null,
+    "record_id": 9110,
+    "advances_collected_cp": true,
+    "requires_backend_delivery": false,
+    "quarantine_required": true
+  },
+  "normalized_event": null,
+  "quarantine_record": {
+    "channel": "Security",
+    "record_id": 9110,
+    "event_id": null,
+    "event_timestamp": null,
+    "error_category": "MALFORMED_XML",
+    "parser_error_nonempty": true,
+    "raw_xml_preserved": true,
+    "raw_xml_bytes": 356,
+    "raw_xml_sha256": "08ed83ef22cccb4d20095f1aafeb12106539263e9887fcb8b2252c00c55c6f12",
+    "raw_xml_bounded_max_bytes": 65536,
+    "quarantined_at_utc_z_required": true
+  },
+  "final_processing_disposition": "QUARANTINE_MALFORMED_XML",
+  "field_normalization_result": "N/A (syntax parse error -> quarantine)",
+  "quarantine_category": "MALFORMED_XML",
+  "quarantine_verification": {
+    "durable_quarantine_required": true,
+    "record_id_recovery_required": true,
+    "quarantine_transaction_commit_required": true,
+    "collected_cp_advances_only_after_quarantine_commit": true
+  },
+  "package_provenance": {
+    "stage1_package_version": "1.2-stage1-reconciled",
+    "xml_copied_byte_identical_from": "scratch/phase2a1_readiness/fixtures/xml_edge_cases/edge_10_malformed_truncated_xml.xml",
+    "req_trace_ids": [
+      "REQ-CP-01",
+      "REQ-QRN-02",
+      "REQ-QRN-03",
+      "REQ-QRN-04",
+      "AT-07"
+    ]
+  }
+}

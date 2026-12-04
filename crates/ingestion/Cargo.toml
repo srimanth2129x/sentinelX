@@ -1,0 +1,20 @@
+[package]
+name = "sentineltwin-ingestion"
+version = "2.0.0"
+edition = "2021"
+description = "SentinelTwin Phase 2 Bounded Ingestion Queue and Worker Supervision"
+
+[dependencies]
+async-trait = "0.1"
+chrono = { version = "0.4", features = ["serde"] }
+sentineltwin-analytics-bridge = { path = "../analytics-bridge" }
+sentineltwin-api-contracts = { path = "../api-contracts" }
+sentineltwin-detection = { path = "../detection" }
+sentineltwin-domain = { path = "../domain" }
+sentineltwin-risk = { path = "../risk" }
+sentineltwin-storage = { path = "../storage" }
+serde_json = "1"
+thiserror = "2"
+tokio = { version = "1", features = ["sync", "rt", "macros"] }
+tracing = "0.1"
+uuid = { version = "1", features = ["v4"] }
