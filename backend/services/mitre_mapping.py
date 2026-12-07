@@ -6,7 +6,7 @@ from typing import Dict, Any, List, Optional
 
 
 class MitreMapper:
-    TECHNIQUES = {
+    TECHNIQUES: Dict[str, Dict[str, Any]] = {
         "T1059.001": {
             "technique_id": "T1059.001",
             "technique_name": "Command and Scripting Interpreter: PowerShell",
@@ -89,10 +89,15 @@ class MitreMapper:
         behavioral_signals = behavioral_signals or []
         recent_connection_history = recent_connection_history or []
 
-        event_id_raw = str(event_data.get("event_type") or event_data.get("event_id") or "")
+        raw_event_id = event_data.get("event_id")
+        raw_event_type = event_data.get("event_type")
+        event_id_raw = str(raw_event_id if raw_event_id not in (None, "") else (raw_event_type or ""))
+        if not event_id_raw or event_id_raw == "0":
+            event_id_raw = str(raw_event_type or "")
         event_id = event_id_raw.replace("Sysmon_", "").replace("Event_", "").strip()
+        event_type_str = str(raw_event_type or "").lower()
 
-        details = event_data.get("details", {})
+        details = event_data.get("details") or event_data.get("metadata") or {}
         if isinstance(details, str):
             cmd_line = details.lower()
             proc_name = details.lower()
@@ -105,8 +110,14 @@ class MitreMapper:
             proc_name = str(details.get("process_name") or details.get("Image") or details.get("ParentImage") or "").lower()
             target_proc = str(details.get("target_process") or details.get("TargetImage") or "").lower()
             access_mask = str(details.get("granted_access") or details.get("GrantedAccess") or "").upper()
-            outbound_bytes = int(details.get("bytes_sent") or details.get("outbound_bytes") or 0)
-            dest_port = int(details.get("destination_port") or details.get("DestinationPort") or 0)
+            try:
+                outbound_bytes = int(details.get("bytes_sent") or details.get("outbound_bytes") or 0)
+            except (ValueError, TypeError):
+                outbound_bytes = 0
+            try:
+                dest_port = int(details.get("destination_port") or details.get("DestinationPort") or 0)
+            except (ValueError, TypeError):
+                dest_port = 0
 
         # Fallback to top-level normalized fields if details dict did not populate them
         if not cmd_line and event_data.get("command_line"):
@@ -150,7 +161,7 @@ class MitreMapper:
         # Rule 3: T1003.001 - LSASS Memory Dumping (Credential Access)
         # Context: Sysmon Event ID 10 + target lsass.exe + specific access masks (0x1010, 0x1F0FFF)
         # ----------------------------------------------------------------------
-        if event_id == "10" or "processaccess" in event_id_raw.lower():
+        if event_id == "10" or "processaccess" in event_id_raw.lower() or "processaccess" in event_type_str:
             if "lsass.exe" in target_proc or "lsass" in target_proc:
                 dangerous_masks = ["0X1010", "0X1F0FFF", "0X1410", "0X143A"]
                 if any(m in access_mask for m in dangerous_masks) or "procdump" in proc_name:
@@ -165,7 +176,9 @@ class MitreMapper:
         # Rule 4: T1543.003 - Windows Service Creation (Persistence / Privilege Escalation)
         # Context: Event 7045 OR Sysmon Event 1 with 'sc create' or 'New-Service'
         # ----------------------------------------------------------------------
-        if event_id == "7045" or ("sc" in proc_name and "create" in cmd_line) or "new-service" in cmd_line:
+        base_proc = proc_name.rsplit("\\", 1)[-1].rsplit("/", 1)[-1]
+        is_sc_proc = base_proc in ("sc", "sc.exe") or cmd_line.startswith(("sc ", "sc.exe "))
+        if event_id == "7045" or (is_sc_proc and "create" in cmd_line) or "new-service" in cmd_line:
             res = dict(cls.TECHNIQUES["T1543.003"])
             res["matched_rule"] = "Service Installation Signature"
             res["reason"] = "Observed creation of a new Windows Service binary path or service registration."
@@ -234,9 +247,12 @@ class MitreMapper:
 
         # ----------------------------------------------------------------------
         # Rule 9: T1053.005 - Scheduled Task (Persistence / Privilege Escalation)
-        # Context: Windows Event 4698 or execution of schtasks.exe
+        # Context: Windows Event 4698 or schtasks creation/modification
         # ----------------------------------------------------------------------
-        if event_id in ("4698", "scheduled_task_created") or "schtasks" in proc_name or "schtasks" in cmd_line:
+        schtasks_create = ("schtasks" in proc_name or "schtasks" in cmd_line) and any(
+            v in cmd_line for v in ("/create", "/change", "/xml", "-create", "register-scheduledtask")
+        )
+        if event_id in ("4698", "scheduled_task_created") or event_type_str == "scheduled_task_created" or schtasks_create:
             res = dict(cls.TECHNIQUES["T1053.005"])
             res["matched_rule"] = "Scheduled Task Persistence / Execution"
             res["reason"] = "Creation or modification of a Windows scheduled task for persistence (Event 4698 / schtasks.exe)."
@@ -248,7 +264,7 @@ class MitreMapper:
         # Rule 10: T1136.001 - Create Account: Local Account (Persistence)
         # Context: Windows Event 4720 or net user /add
         # ----------------------------------------------------------------------
-        if event_id in ("4720", "account_created") or ("net" in proc_name and "user" in cmd_line and ("/add" in cmd_line or "-add" in cmd_line)):
+        if event_id in ("4720", "account_created") or event_type_str == "account_created" or ("net" in proc_name and "user" in cmd_line and ("/add" in cmd_line or "-add" in cmd_line)):
             res = dict(cls.TECHNIQUES["T1136.001"])
             res["matched_rule"] = "Local Account Creation"
             res["reason"] = "A new local user account was created on the system (Event 4720 / net user /add)."
@@ -260,7 +276,7 @@ class MitreMapper:
         # Rule 11: T1098 - Account Manipulation (Privilege Escalation)
         # Context: Windows Event 4732 or net localgroup administrators /add
         # ----------------------------------------------------------------------
-        if event_id in ("4732", "group_membership_change") or ("localgroup" in cmd_line and ("admin" in cmd_line or "/add" in cmd_line)):
+        if event_id in ("4732", "group_membership_change") or event_type_str == "group_membership_change" or ("localgroup" in cmd_line and ("admin" in cmd_line or "/add" in cmd_line)):
             res = dict(cls.TECHNIQUES["T1098"])
             res["matched_rule"] = "Privileged Group Membership Addition"
             res["reason"] = "A user account was added to a privileged security group (Event 4732 / net localgroup administrators)."

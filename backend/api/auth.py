@@ -10,11 +10,17 @@ import logging
 import jwt
 from functools import wraps
 from datetime import datetime, timezone, timedelta
-from flask import request, jsonify, current_app
+from flask import request, jsonify, current_app, g
 from backend.config import config
 from backend.database.db import get_conn
 
 logger = logging.getLogger(__name__)
+
+
+def _set_current_user(user_payload: dict) -> None:
+    """Stores the authenticated principal on both Flask's `g` and `request`."""
+    g.current_user = user_payload
+    setattr(request, "current_user", user_payload)
 
 
 def generate_jwt(user_id: int, username: str, role: str) -> str:
@@ -28,6 +34,24 @@ def generate_jwt(user_id: int, username: str, role: str) -> str:
     return jwt.encode(payload, config.SECRET_KEY, algorithm="HS256")
 
 
+def _extract_bearer_token() -> str | None:
+    """Extracts a Bearer token from the Authorization header if present."""
+    auth_header = request.headers.get("Authorization")
+    if auth_header and auth_header.startswith("Bearer "):
+        return auth_header.split(" ", 1)[1].strip()
+    return None
+
+
+def _decode_jwt_payload(token: str):
+    """Decodes and validates a JWT, returning `(payload, error_response)`."""
+    try:
+        return jwt.decode(token, config.SECRET_KEY, algorithms=["HS256"]), None
+    except jwt.ExpiredSignatureError:
+        return None, (jsonify({"error": "Unauthorized: Authentication token has expired"}), 401)
+    except jwt.InvalidTokenError:
+        return None, (jsonify({"error": "Unauthorized: Invalid authentication token"}), 401)
+
+
 def require_auth(allowed_roles=None):
     """
     Decorator requiring an authenticated JWT Bearer token.
@@ -39,31 +63,104 @@ def require_auth(allowed_roles=None):
             if request.method == "OPTIONS":
                 return f(*args, **kwargs)
 
-            auth_header = request.headers.get("Authorization")
-            token = None
-            if auth_header and auth_header.startswith("Bearer "):
-                token = auth_header.split(" ", 1)[1].strip()
-            elif request.args.get("token"):
-                token = request.args.get("token").strip()
-
+            token = _extract_bearer_token()
             if not token:
                 return jsonify({"error": "Unauthorized: Missing or malformed Authorization header"}), 401
-            try:
-                payload = jwt.decode(token, config.SECRET_KEY, algorithms=["HS256"])
-                request.current_user = payload
-            except jwt.ExpiredSignatureError:
-                return jsonify({"error": "Unauthorized: Authentication token has expired"}), 401
-            except jwt.InvalidTokenError:
-                return jsonify({"error": "Unauthorized: Invalid authentication token"}), 401
 
-            if allowed_roles:
-                user_role = payload.get("role")
-                if user_role not in allowed_roles:
-                    return jsonify({"error": f"Forbidden: Insufficient privileges. Required role in {allowed_roles}"}), 403
+            payload, err_resp = _decode_jwt_payload(token)
+            if err_resp or payload is None:
+                return err_resp or (jsonify({"error": "Unauthorized: Invalid authentication token"}), 401)
+            _set_current_user(payload)
+
+            if allowed_roles and payload.get("role") not in allowed_roles:
+                return jsonify({"error": f"Forbidden: Insufficient privileges. Required role in {allowed_roles}"}), 403
 
             return f(*args, **kwargs)
         return wrapper
     return decorator
+
+
+def _authenticate_sensor_jwt():
+    """Checks optional Bearer JWT on sensor-or-admin endpoints. Returns `(handled, response)`."""
+    token = _extract_bearer_token()
+    if not token:
+        return False, None
+    payload, err_resp = _decode_jwt_payload(token)
+    if err_resp or payload is None:
+        return True, (jsonify({"error": "Unauthorized: Invalid or expired authentication token"}), 401)
+    if payload.get("role") in ("Administrator", "Sensor"):
+        _set_current_user(payload)
+        return True, None
+    return True, (jsonify({"error": "Forbidden: Insufficient privileges"}), 403)
+
+
+def _extract_sensor_identity():
+    """Extracts `(sensor_token, device_id, error_response)` and blocks cross-device impersonation."""
+    sensor_token = request.headers.get("X-Sensor-Token", "").strip()
+    header_device_id = request.headers.get("X-Device-Id", "").strip()
+    body_device_id = ""
+
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+        if isinstance(data, dict):
+            body_device_id = str(data.get("device_id", "")).strip()
+
+    if header_device_id and body_device_id and header_device_id != body_device_id:
+        return None, None, (jsonify({"error": "Forbidden: X-Device-Id must match body device_id"}), 403)
+
+    device_id = header_device_id or body_device_id
+    if not sensor_token:
+        return None, None, (jsonify({"error": "Unauthorized: Valid Sensor Token or Admin JWT required"}), 401)
+    return sensor_token, device_id, None
+
+
+def _get_target_db_path():
+    try:
+        return current_app.config.get("DB_PATH", None)
+    except Exception:
+        return None
+
+
+def _matches_universal_sensor_token(sensor_token: str) -> bool:
+    return bool(config.SENSOR_TOKEN and hmac.compare_digest(sensor_token, config.SENSOR_TOKEN))
+
+
+def _verify_registered_device(device_id: str, sensor_token: str, target_db):
+    """
+    Verifies a registered device's token hash and status.
+    Returns `(found_device, authorized, error_response)`.
+    """
+    try:
+        with get_conn(target_db) as conn:
+            row = conn.execute(
+                "SELECT id, auth_status, sensor_token_hash FROM devices WHERE id = ?",
+                (device_id,)
+            ).fetchone()
+    except Exception:
+        logger.exception("Sensor authentication error")
+        return True, False, (jsonify({"error": "Unauthorized: Sensor authentication unavailable"}), 401)
+
+    if not row:
+        return False, False, None
+
+    stored_hash = str(row["sensor_token_hash"] or "").strip()
+    incoming_hash = hashlib.sha256(sensor_token.encode("utf-8")).hexdigest()
+    if stored_hash:
+        token_ok = hmac.compare_digest(incoming_hash, stored_hash) or _matches_universal_sensor_token(sensor_token)
+        if not token_ok:
+            return True, False, (jsonify({"error": "Unauthorized: Invalid sensor token for this device"}), 401)
+        auth_status = str(row["auth_status"] or "AUTHORIZED").upper()
+        if auth_status == "REVOKED":
+            return True, False, (jsonify({"error": "Forbidden: Device telemetry access is REVOKED"}), 403)
+        if auth_status == "PENDING":
+            return True, False, (jsonify({"error": "Forbidden: Device registration is PENDING approval"}), 403)
+        _set_current_user({"role": "Sensor", "username": device_id, "device_id": device_id})
+        return True, True, None
+
+    if _matches_universal_sensor_token(sensor_token):
+        _set_current_user({"role": "Sensor", "username": device_id, "device_id": device_id})
+        return True, True, None
+    return True, False, (jsonify({"error": "Unauthorized: Invalid sensor token"}), 401)
 
 
 def require_sensor_or_admin():
@@ -81,75 +178,22 @@ def require_sensor_or_admin():
             if request.method == "OPTIONS":
                 return f(*args, **kwargs)
 
-            # 1. Check JWT Bearer token (Admin / SOC Operator bypass)
-            auth_header = request.headers.get("Authorization")
-            if auth_header and auth_header.startswith("Bearer "):
-                token = auth_header.split(" ", 1)[1].strip()
-                try:
-                    payload = jwt.decode(token, config.SECRET_KEY, algorithms=["HS256"])
-                    if payload.get("role") in ("Administrator", "Sensor"):
-                        request.current_user = payload
-                        return f(*args, **kwargs)
-                    else:
-                        return jsonify({"error": "Forbidden: Insufficient privileges"}), 403
-                except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
-                    return jsonify({"error": "Unauthorized: Invalid or expired authentication token"}), 401
+            jwt_handled, jwt_err = _authenticate_sensor_jwt()
+            if jwt_handled:
+                return jwt_err if jwt_err else f(*args, **kwargs)
 
-            # 2. Check Sensor Token & Device ID
-            sensor_token = request.headers.get("X-Sensor-Token", "").strip()
-            device_id = request.headers.get("X-Device-Id", "").strip()
-
-            if not device_id and request.is_json:
-                data = request.get_json(silent=True) or {}
-                if isinstance(data, dict):
-                    device_id = str(data.get("device_id", "")).strip()
-
-            if not sensor_token:
-                return jsonify({"error": "Unauthorized: Valid Sensor Token or Admin JWT required"}), 401
-
-            target_db = None
-            try:
-                target_db = current_app.config.get("DB_PATH", None)
-            except Exception:
-                pass
+            sensor_token, device_id, id_err = _extract_sensor_identity()
+            if id_err:
+                return id_err
+            sensor_token = sensor_token or ""
 
             if device_id:
-                try:
-                    with get_conn(target_db) as conn:
-                        row = conn.execute(
-                            "SELECT id, auth_status, sensor_token_hash FROM devices WHERE id = ?",
-                            (device_id,)
-                        ).fetchone()
-                        if row:
-                            auth_status = str(row["auth_status"] or "AUTHORIZED").upper()
-                            if auth_status == "REVOKED":
-                                return jsonify({"error": "Forbidden: Device telemetry access is REVOKED"}), 403
-                            if auth_status == "PENDING":
-                                return jsonify({"error": "Forbidden: Device registration is PENDING approval"}), 403
+                found, authorized, dev_err = _verify_registered_device(device_id, sensor_token, _get_target_db_path())
+                if found:
+                    return f(*args, **kwargs) if authorized else dev_err
 
-                            stored_hash = str(row["sensor_token_hash"] or "").strip()
-                            if stored_hash:
-                                incoming_hash = hashlib.sha256(sensor_token.encode("utf-8")).hexdigest()
-                                if hmac.compare_digest(incoming_hash, stored_hash) or (
-                                    config.SENSOR_TOKEN and hmac.compare_digest(sensor_token, config.SENSOR_TOKEN)
-                                ):
-                                    request.current_user = {"role": "Sensor", "username": device_id, "device_id": device_id}
-                                    return f(*args, **kwargs)
-                                else:
-                                    # Mismatched token for this device: Reject immediately!
-                                    return jsonify({"error": "Unauthorized: Invalid sensor token for this device"}), 401
-
-                            # If device has no stored hash, check against universal server SENSOR_TOKEN
-                            if config.SENSOR_TOKEN and hmac.compare_digest(sensor_token, config.SENSOR_TOKEN):
-                                request.current_user = {"role": "Sensor", "username": device_id, "device_id": device_id}
-                                return f(*args, **kwargs)
-                            return jsonify({"error": "Unauthorized: Invalid sensor token"}), 401
-                except Exception as e:
-                    logger.error(f"Sensor authentication error: {e}")
-
-            # Universal Sensor Token fallback (when device is not yet registered in table)
-            if config.SENSOR_TOKEN and hmac.compare_digest(sensor_token, config.SENSOR_TOKEN):
-                request.current_user = {"role": "Sensor", "username": device_id or "telemetry_sensor"}
+            if _matches_universal_sensor_token(sensor_token):
+                _set_current_user({"role": "Sensor", "username": device_id or "telemetry_sensor"})
                 return f(*args, **kwargs)
 
             return jsonify({"error": "Unauthorized: Valid Sensor Token or Admin JWT required"}), 401

@@ -24,12 +24,13 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     setup_logging(settings)
     logger.info(f"Starting {settings.APP_NAME} v{settings.APP_VERSION} [{settings.ENVIRONMENT}]")
 
-    yield
-
-    # 2. Cleanup resources on shutdown
-    logger.info("Initiating graceful shutdown...")
-    await close_db_engine()
-    logger.info("Application shutdown complete.")
+    try:
+        yield
+    finally:
+        # 2. Cleanup resources on shutdown
+        logger.info("Initiating graceful shutdown...")
+        await close_db_engine()
+        logger.info("Application shutdown complete.")
 
 
 def create_app() -> FastAPI:

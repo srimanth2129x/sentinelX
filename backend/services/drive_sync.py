@@ -2,7 +2,6 @@
 Google Drive Asynchronous Telemetry Relay Manager
 Discovers, validates, ingests, and archives offline batch files from the Google Drive relay directory.
 """
-import os
 import json
 import logging
 import shutil
@@ -22,7 +21,7 @@ class DriveSyncManager:
     def __init__(self):
         self.default_sync_dir = Path(config.GOOGLE_DRIVE_SYNC_DIR)
 
-    def get_candidate_sync_dirs(self, custom_dir: str = None) -> list[Path]:
+    def get_candidate_sync_dirs(self, custom_dir: str | None = None) -> list[Path]:
         dirs = []
         if custom_dir:
             dirs.append(Path(custom_dir))
@@ -36,7 +35,7 @@ class DriveSyncManager:
             dirs.append(cwd_events)
         return [d for d in dirs if d.exists()]
 
-    def sync_local_relay(self, sync_dir: str = None, db_path: str = None) -> list[dict]:
+    def sync_local_relay(self, sync_dir: str | None = None, db_path: str | None = None) -> list[dict]:
         """
         Scans candidate relay directories for outgoing batch files and ingests them.
         Archive processed batches to a 'processed/' subfolder.
@@ -73,7 +72,7 @@ class DriveSyncManager:
 
         return results
 
-    def _process_batch_file(self, file_path: Path, db_path: str = None) -> dict:
+    def _process_batch_file(self, file_path: Path, db_path: str | None = None) -> dict | None:
         """Processes a single batch file safely."""
         try:
             if file_path.stat().st_size == 0:

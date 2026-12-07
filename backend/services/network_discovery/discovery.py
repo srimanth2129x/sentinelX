@@ -6,14 +6,11 @@ No exploitation, no stealth scanning, no credential attacks.
 import socket
 import subprocess
 import platform
-import struct
 import logging
-import uuid
 import re
 import ipaddress
 import psutil
 from datetime import datetime, timezone
-from typing import Optional
 
 logger = logging.getLogger(__name__)
 

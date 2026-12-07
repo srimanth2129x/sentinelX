@@ -48,6 +48,7 @@ def get_conn(db_path=None):
     path = db_path or DEFAULT_DB_PATH
     _ensure_db_dir(path)
     conn = sqlite3.connect(path)
+    conn.execute("PRAGMA foreign_keys = ON")
     # Enable sqlite3.Row so query results can be accessed by column name (row['device_id'])
     conn.row_factory = sqlite3.Row
     try:

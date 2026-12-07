@@ -3,7 +3,6 @@ Risk Intelligence & Scoring Module
 Computes device posture, security risk vectors, and network-wide threat scoring.
 """
 import logging
-from datetime import datetime, timezone
 from backend.database.db import get_conn
 
 logger = logging.getLogger(__name__)
@@ -18,7 +17,7 @@ SEVERITY_WEIGHTS = {
 }
 
 
-def calculate_device_risk(device_id: str) -> tuple[float, str]:
+def calculate_device_risk(device_id: str, db_path: str | None = None) -> tuple[float, str]:
     """
     Computes an explainable risk score (0-100) and risk level for an individual endpoint.
     Factors:
@@ -28,7 +27,7 @@ def calculate_device_risk(device_id: str) -> tuple[float, str]:
       - Behavioral mutations
     """
     try:
-        with get_conn() as conn:
+        with get_conn(db_path) as conn:
             dev_row = conn.execute("SELECT * FROM devices WHERE id = ?", (device_id,)).fetchone()
             if not dev_row:
                 return 0.0, "ADAPTIVE"
@@ -47,7 +46,7 @@ def calculate_device_risk(device_id: str) -> tuple[float, str]:
 
             # Factor 3: Active Alerts & Threats
             alerts = conn.execute(
-                "SELECT severity, COUNT(*) as count FROM alerts WHERE device_id = ? AND status = 'OPEN' GROUP BY severity",
+                "SELECT severity, COUNT(*) as count FROM alerts WHERE device_id = ? AND LOWER(status) = 'open' GROUP BY severity",
                 (device_id,)
             ).fetchall()
 
@@ -92,25 +91,25 @@ def calculate_device_risk(device_id: str) -> tuple[float, str]:
         return 0.0, "ADAPTIVE"
 
 
-def recalculate_all_device_risks():
+def recalculate_all_device_risks(db_path: str | None = None):
     """Recalculates risk scores for every discovered device in the network."""
     try:
-        with get_conn() as conn:
+        with get_conn(db_path) as conn:
             devices = conn.execute("SELECT id FROM devices").fetchall()
             for row in devices:
-                calculate_device_risk(row["id"])
+                calculate_device_risk(row["id"], db_path=db_path)
     except Exception as e:
         logger.error(f"Batch risk calculation error: {e}")
 
 
-def calculate_risk_summary() -> dict:
+def calculate_risk_summary(db_path: str | None = None) -> dict:
     """
     Computes overall network-level risk posture and distribution metrics for dashboard reporting.
     """
     try:
-        recalculate_all_device_risks()
+        recalculate_all_device_risks(db_path=db_path)
 
-        with get_conn() as conn:
+        with get_conn(db_path) as conn:
             row = conn.execute(
                 "SELECT AVG(risk_score) as avg_score, MAX(risk_score) as max_score, COUNT(*) as total FROM devices"
             ).fetchone()
@@ -161,12 +160,12 @@ def calculate_risk_summary() -> dict:
         }
 
 
-def get_device_risk_list() -> list[dict]:
+def get_device_risk_list(db_path: str | None = None) -> list[dict]:
     """
     Returns itemized device risk inventory sorted from highest to lowest risk.
     """
     try:
-        with get_conn() as conn:
+        with get_conn(db_path) as conn:
             cursor = conn.cursor()
             cursor.execute("""
                 SELECT 

@@ -7,11 +7,10 @@ so all room and Wi-Fi devices are reliably detected.
 import socket
 import subprocess
 import re
-import ipaddress
 import platform
 import concurrent.futures
 from datetime import datetime, timezone
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any
 import logging
 
 logger = logging.getLogger(__name__)
@@ -228,7 +227,7 @@ class NetworkDiscoveryManager:
         except Exception as e:
             logger.warning(f"Subnet ping sweep encountered: {e}")
 
-    def scan_network_stream(self, interface_ip: str = None, subnet: str = None):
+    def scan_network_stream(self, interface_ip: str | None = None, subnet: str | None = None):
         """
         Discovers all devices on the network progressively and yields them one-by-one:
         1. Identifies the local machine IP and yields the local device immediately (<5ms)
@@ -336,7 +335,7 @@ class NetworkDiscoveryManager:
                             "criticality": crit
                         }
 
-    def scan_network(self, interface_ip: str = None, subnet: str = None) -> list:
+    def scan_network(self, interface_ip: str | None = None, subnet: str | None = None) -> list:
         """Discovers all devices on the network as a list."""
         discovered = list(self.scan_network_stream(interface_ip=interface_ip, subnet=subnet))
         logger.info(f"Network discovery finished: {len(discovered)} active devices found.")

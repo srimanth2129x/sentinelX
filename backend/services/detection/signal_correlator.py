@@ -3,15 +3,16 @@ Multi-Signal Threat Correlation Engine
 Correlates disparate security events and behavioral anomalies within sliding time windows
 to identify coordinated attack sequences (e.g. Brute Force -> Execution -> C2).
 """
+import threading
 import time
 from collections import defaultdict, deque
-from datetime import datetime, timezone
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, Optional
 
 
 class SignalCorrelator:
     def __init__(self, window_seconds: int = 600):
         self.window_seconds = window_seconds
+        self._lock = threading.RLock()
         # In-memory sliding window cache: entity_id -> deque of signals
         self._history: Dict[str, deque] = defaultdict(deque)
 
@@ -33,23 +34,24 @@ class SignalCorrelator:
         """
         Records an observable signal for an entity and evaluates multi-signal correlations.
         """
-        now_ts = time.time()
-        self._prune(entity_id, now_ts)
+        with self._lock:
+            now_ts = time.time()
+            self._prune(entity_id, now_ts)
 
-        signal_record = {
-            "ts": now_ts,
-            "signal_type": signal_type,
-            "event_id": event.get("event_id"),
-            "process_name": event.get("process_name") or "",
-            "command_line": event.get("command_line") or "",
-            "risk_contribution": risk_contribution,
-            "mitre": mitre_match.get("technique_id") if mitre_match else None,
-            "is_anomaly": cyberdna_result.get("is_anomaly", False) if cyberdna_result else False,
-            "drift_detected": cyberdna_result.get("drift_detected", False) if cyberdna_result else False
-        }
+            signal_record = {
+                "ts": now_ts,
+                "signal_type": signal_type,
+                "event_id": event.get("event_id"),
+                "process_name": event.get("process_name") or "",
+                "command_line": event.get("command_line") or "",
+                "risk_contribution": risk_contribution,
+                "mitre": mitre_match.get("technique_id") if mitre_match else None,
+                "is_anomaly": cyberdna_result.get("is_anomaly", False) if cyberdna_result else False,
+                "drift_detected": cyberdna_result.get("drift_detected", False) if cyberdna_result else False
+            }
 
-        self._history[entity_id].append(signal_record)
-        return self.evaluate_correlation(entity_id)
+            self._history[entity_id].append(signal_record)
+            return self.evaluate_correlation(entity_id)
 
     def evaluate_correlation(self, entity_id: str) -> Dict[str, Any]:
         """
@@ -59,9 +61,10 @@ class SignalCorrelator:
         - Compound Behavioral Outlier: CyberDNA anomaly + MITRE technique
         - Exfiltration Pipeline: suspicious execution + network connection
         """
-        now_ts = time.time()
-        self._prune(entity_id, now_ts)
-        signals = list(self._history[entity_id])
+        with self._lock:
+            now_ts = time.time()
+            self._prune(entity_id, now_ts)
+            signals = list(self._history[entity_id])
 
         patterns_matched = []
         bonus_points = 0

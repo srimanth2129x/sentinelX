@@ -4,11 +4,10 @@ Provides network discovery, device inventory, alerts, incidents,
 CyberDNA behavioral analytics, Digital Twin topology, attack propagation, and event ingestion.
 Enforces role-based access control (RBAC) and device sensor authentication.
 """
-import os
 import json
+import hmac
 import logging
 import socket
-import time
 import traceback
 import psutil
 from datetime import datetime, timezone
@@ -20,19 +19,14 @@ from backend.database.db import get_conn
 from backend.api.auth import generate_jwt, require_auth, require_sensor_or_admin
 from backend.services.network_discovery.manager import discovery_manager
 from backend.services.cyberdna.engine import cyberdna_engine
-from backend.services.risk.engine import risk_engine
-from backend.services.risk.scorer import calculate_risk_summary, get_device_risk_list
 from backend.services.digital_twin.service import (
     get_topology_graph,
-    analyze_potential_propagation,
     run_propagation_simulation
 )
 from backend.services.event_processing.processor import (
     ingest_event as process_ingest_event,
     get_events as get_pipeline_events
 )
-from backend.services.mitre_mapping import MitreMapper
-from backend.services.evidence_graph import EvidenceGraphEngine
 
 logger = logging.getLogger(__name__)
 
@@ -154,7 +148,7 @@ def get_network_interfaces():
 # 3. NETWORK DISCOVERY, MONITORING & DEVICE INVENTORY
 # ==========================================================
 
-def _upsert_single_device(conn, d: dict, now: str) -> dict:
+def _upsert_single_device(conn, d: dict, now: str) -> dict | None:
     """Inserts or updates a single discovered device in SQLite."""
     ip_addr = str(d.get("ip_address", "")).strip()
     if not ip_addr:
@@ -423,12 +417,17 @@ def register_sensor():
             token_hash = row["sensor_token_hash"]
             raw_token = None
 
-            # If existing device lacks token hash, generate and store hash
+            # Existing identities are never allowed to mint a new token without
+            # prior authorization.  This prevents a caller from claiming a device
+            # created by discovery or event processing.
             if not token_hash:
-                raw_token = f"st-tok-{secrets.token_hex(24)}"
-                token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
-                conn.execute("UPDATE devices SET sensor_token_hash = ?, last_seen = ? WHERE id = ?", (token_hash, now, device_id))
+                return jsonify({"error": "Forbidden: Existing device requires administrator enrollment"}), 403
             else:
+                supplied_id = str(request.headers.get("X-Device-Id") or "").strip()
+                supplied_token = str(request.headers.get("X-Sensor-Token") or "").strip()
+                supplied_hash = hashlib.sha256(supplied_token.encode("utf-8")).hexdigest()
+                if supplied_id != device_id or not supplied_token or not hmac.compare_digest(supplied_hash, str(token_hash)):
+                    return jsonify({"error": "Unauthorized: Valid device token required"}), 401
                 conn.execute("UPDATE devices SET last_seen = ? WHERE id = ?", (now, device_id))
 
             resp_data = {
@@ -686,7 +685,8 @@ def ingest_batch_route():
             else:
                 processed_count += 1
         except Exception as e:
-            logger.warning(f"Failed to ingest event in batch {batch_id}: {e}")
+            safe_batch_id = "".join(ch for ch in batch_id if ch.isalnum() or ch in ("-", "_", "."))[:128]
+            logger.warning("Failed to ingest event in batch %s: %s", safe_batch_id, type(e).__name__)
 
     # Mark batch as processed
     with get_conn(db_path) as conn:

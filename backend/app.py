@@ -11,6 +11,7 @@ Key responsibilities:
   4. Register API route blueprints (`/api/*`).
   5. Define centralized HTTP error handlers (404, 500).
 """
+import importlib
 import logging
 from flask import Flask, jsonify
 from flask_cors import CORS
@@ -22,7 +23,7 @@ from backend.api.routes import api_bp
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
-def create_app(db_path: str = None) -> Flask:
+def create_app(db_path: str | None = None) -> Flask:
     """
     Application Factory: Creates, configures, and returns a new Flask app instance.
 
@@ -79,7 +80,23 @@ def create_app(db_path: str = None) -> Flask:
     return app
 
 if __name__ == "__main__":
-    # When executed directly, run the development WSGI server
     app = create_app()
-    logger.info(f"Starting SentinelTwin on {config.HOST}:{config.PORT}")
-    app.run(host=config.HOST, port=config.PORT, debug=config.DEBUG)
+    is_loopback = config.HOST in ("127.0.0.1", "localhost", "::1")
+    if config.ENV == "production" or not is_loopback:
+        try:
+            waitress_mod = importlib.import_module("waitress")
+            logger.info(f"Starting SentinelTwin (Waitress WSGI) on {config.HOST}:{config.PORT}")
+            waitress_mod.serve(app, host=config.HOST, port=config.PORT)
+        except ImportError:
+            if config.ENV == "production":
+                raise RuntimeError(
+                    "Production startup refused: 'waitress' WSGI server is required when FLASK_ENV=production."
+                )
+            logger.warning(
+                f"Binding to non-loopback host {config.HOST}:{config.PORT} without waitress; "
+                "restrict inbound firewall rules to trusted private subnets."
+            )
+            app.run(host=config.HOST, port=config.PORT, debug=config.DEBUG, threaded=True)
+    else:
+        logger.info(f"Starting SentinelTwin on {config.HOST}:{config.PORT}")
+        app.run(host=config.HOST, port=config.PORT, debug=config.DEBUG)

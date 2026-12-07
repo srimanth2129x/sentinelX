@@ -20,9 +20,9 @@ class RiskEngine:
     def calculate_risk(
         self,
         event: dict,
-        cyberdna_result: dict = None,
-        correlation_result: dict = None,
-        mitre_result: dict = None
+        cyberdna_result: dict | None = None,
+        correlation_result: dict | None = None,
+        mitre_result: dict | None = None
     ) -> dict:
         breakdown = []
         total_points = 0

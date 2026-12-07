@@ -9,21 +9,21 @@ from backend.database.db import get_conn
 logger = logging.getLogger(__name__)
 
 
-def run_propagation_simulation(source_device: str, incident_id: int = 0) -> dict:
+def run_propagation_simulation(source_device: str, incident_id: int = 0, db_path: str | None = None) -> dict:
     """
     Calculates reachable network paths and estimated impact from a compromised source node.
     """
     try:
-        conn = get_conn()
-        cursor = conn.cursor()
+        with get_conn(db_path) as conn:
+            cursor = conn.cursor()
 
-        # Fetch devices
-        cursor.execute("SELECT * FROM devices")
-        devices = {row["id"]: dict(row) for row in cursor.fetchall()}
+            # Fetch devices
+            cursor.execute("SELECT * FROM devices")
+            devices = {row["id"]: dict(row) for row in cursor.fetchall()}
 
-        # Fetch edges
-        cursor.execute("SELECT source, target, confidence FROM topology_edges")
-        edges = cursor.fetchall()
+            # Fetch edges
+            cursor.execute("SELECT source, target, confidence FROM topology_edges")
+            edges = cursor.fetchall()
 
         if source_device not in devices:
             # Fallback to first available device if source not specified or found
@@ -49,7 +49,7 @@ def run_propagation_simulation(source_device: str, incident_id: int = 0) -> dict
         # BFS Traversal to compute propagation reachability and depth
         visited = {source_device: 0}
         queue = [source_device]
-        parent = {source_device: None}
+        parent: dict[str, str | None] = {source_device: None}
 
         while queue:
             curr = queue.pop(0)
@@ -69,7 +69,7 @@ def run_propagation_simulation(source_device: str, incident_id: int = 0) -> dict
         )
 
         # Reconstruct longest/worst path
-        deepest_node = max(visited, key=visited.get) if visited else source_device
+        deepest_node = max(visited, key=lambda k: visited[k]) if visited else source_device
         worst_path = []
         curr = deepest_node
         while curr:

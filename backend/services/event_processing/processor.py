@@ -20,7 +20,6 @@ import time
 from datetime import datetime, timezone
 
 from backend.database.db import get_conn
-from backend.services.network_discovery.manager import discovery_manager
 from backend.services.cyberdna.engine import cyberdna_engine
 from backend.services.mitre_mapping import MitreMapper
 from backend.services.detection.signal_correlator import signal_correlator
@@ -114,7 +113,7 @@ def normalize_event(raw: dict) -> dict | None:
         return None
 
 
-def ingest_event(raw: dict, db_path: str = None) -> dict:
+def ingest_event(raw: dict, db_path: str | None = None) -> dict:
     """
     Full SentinelTwin Phase 1 Ingestion Pipeline:
     1. Normalization & Validation
@@ -139,6 +138,21 @@ def ingest_event(raw: dict, db_path: str = None) -> dict:
 
     # 1. Ensure Device Record
     _ensure_sensor_device(device_id, hostname, source_ip, db_path, transport=transport)
+
+    # 1b. Early duplicate check before mutating Digital Twin / CyberDNA / SignalCorrelator state
+    rec_id = normalized.get("record_id") or 0
+    if rec_id > 0:
+        with get_conn(db_path) as conn:
+            dup = conn.execute(
+                "SELECT id FROM events WHERE device_id = ? AND channel = ? AND record_id = ?",
+                (device_id, normalized.get("channel", "Security"), rec_id),
+            ).fetchone()
+            if dup:
+                return {
+                    "status": "duplicate_ignored",
+                    "device_id": device_id,
+                    "message": "Event already ingested"
+                }
 
     # 2. Event-driven Digital Twin updates on network connections / logons
     dest_ip = normalized.get("destination_ip")
@@ -260,7 +274,8 @@ def ingest_event(raw: dict, db_path: str = None) -> dict:
 
         # 9. HIGH Risk Trigger: Run Digital Twin Attack Propagation Simulation
         if risk_res["trigger_propagation_analysis"]:
-            logger.info(f"[Digital Twin] HIGH Risk Gate triggered for device {device_id} (Score: {risk_score})")
+            safe_device_id = "".join(ch for ch in str(device_id) if ch.isalnum() or ch in ("-", "_", "."))[:128]
+            logger.info("[Digital Twin] HIGH Risk Gate triggered for device %s (Score: %s)", safe_device_id, int(risk_score))
             propagation_sim = run_propagation_simulation(
                 source_device_id=device_id,
                 source_risk=risk_score,
@@ -282,7 +297,7 @@ def ingest_event(raw: dict, db_path: str = None) -> dict:
     }
 
 
-def _ensure_sensor_device(device_id: str, hostname: str, ip: str, db_path: str = None, transport: str = "DIRECT"):
+def _ensure_sensor_device(device_id: str, hostname: str, ip: str, db_path: str | None = None, transport: str = "DIRECT"):
     """
     Ensures that a telemetry-generating device exists in the devices inventory table.
     
@@ -312,7 +327,7 @@ def _ensure_sensor_device(device_id: str, hostname: str, ip: str, db_path: str =
         """, (device_id, hostname or "Unknown Host", ip or f"192.168.1.{abs(hash(device_id)) % 250 + 2}", now, now, transport, now))
 
 
-def _store_event(event: dict, risk_score: float, db_path: str = None) -> int:
+def _store_event(event: dict, risk_score: float, db_path: str | None = None) -> int | None:
     """
     Atomically inserts a normalized event record into SQLite.
     
@@ -355,7 +370,7 @@ def _store_event(event: dict, risk_score: float, db_path: str = None) -> int:
         return cur.lastrowid
 
 
-def get_events(limit: int = 100, device_id: str = None, event_type: str = None, db_path: str = None) -> list[dict]:
+def get_events(limit: int = 100, device_id: str | None = None, event_type: str | None = None, db_path: str | None = None) -> list[dict]:
     """
     Retrieves the most recent telemetry event logs from SQLite in reverse chronological order.
     

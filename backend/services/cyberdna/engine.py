@@ -133,7 +133,7 @@ class CyberDNAEngine:
         entity_id: str,
         observation: float,
         gate_anomalies: bool = True,
-        db_path: str = None,
+        db_path: str | None = None,
         peer_group: str = "workstations",
         alpha: float = 0.3
     ) -> dict:
@@ -228,7 +228,7 @@ class CyberDNAEngine:
             "drift_score": drift_score
         }
 
-    def get_profile(self, entity_id: str, db_path: str = None) -> dict:
+    def get_profile(self, entity_id: str, db_path: str | None = None) -> dict:
         """Returns the full behavioral CyberDNA profile for an entity."""
         with get_conn(db_path) as conn:
             cur = conn.cursor()
@@ -273,7 +273,7 @@ class CyberDNAEngine:
                 "metric_count": len(metrics)
             }
 
-    def get_all_entities(self, db_path: str = None) -> list[dict]:
+    def get_all_entities(self, db_path: str | None = None) -> list[dict]:
         """Returns all entities with active CyberDNA baselines."""
         with get_conn(db_path) as conn:
             cur = conn.cursor()

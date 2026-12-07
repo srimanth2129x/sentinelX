@@ -81,7 +81,7 @@ class Config:
         self.DEBUG = os.getenv("FLASK_DEBUG", "False").lower() in ("true", "1", "t")
         # Network bind port and host for Flask REST API (defaults to localhost for presentation safety)
         self.PORT = int(os.getenv("PORT", 5000))
-        self.HOST = os.getenv("HOST", "127.0.0.1")
+        self.HOST = (os.getenv("HOST") or os.getenv("SENTINEL_BIND_HOST") or "127.0.0.1").strip()
 
         # Primary SQLite database file location: defaults to sentineltwin/data/sentineltwin.db
         self.DB_PATH = os.getenv("DB_PATH", str(BASE_DIR / "data" / "sentineltwin.db"))

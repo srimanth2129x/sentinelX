@@ -320,8 +320,12 @@ def test_incident_status_update_and_retrieval(auth_test_env):
     admin_headers = auth_test_env["admin_headers"]
     viewer_headers = auth_test_env["viewer_headers"]
 
-    # Insert test alert
+    # Insert test device and alert
     with get_conn(db_path) as conn:
+        conn.execute("""
+            INSERT OR IGNORE INTO devices (id, hostname, ip_address, auth_status)
+            VALUES ('DEV-TEST', 'HOST-TEST', '10.0.0.99', 'AUTHORIZED')
+        """)
         conn.execute("""
             INSERT INTO alerts (id, device_id, title, severity, status, description, created_at, timestamp, risk_points)
             VALUES (901, 'DEV-TEST', 'Suspicious PowerShell Execution', 'HIGH', 'Open', 'Encoded command', '2026-08-17', '2026-08-17', 75)
@@ -358,3 +362,81 @@ def test_network_discover_stream_admin(auth_test_env):
     data = res.get_data(as_text=True)
     assert "data: " in data
     assert '"type":' in data
+
+
+def test_sensor_token_cannot_impersonate_another_device_in_batch(auth_test_env):
+    """
+    Verifies that a valid token issued to device A cannot submit events for
+    device B through /api/events/batch (header/body mismatch or token swap).
+    """
+    client = auth_test_env["client"]
+
+    res_a = client.post(
+        "/api/sensor/register",
+        json={"device_id": "DEV-BATCH-A", "hostname": "HOST-BATCH-A"},
+        environ_base={"REMOTE_ADDR": "127.0.0.1"},
+    )
+    assert res_a.status_code == 201
+    token_a = res_a.get_json()["token"]
+
+    res_b = client.post(
+        "/api/sensor/register",
+        json={"device_id": "DEV-BATCH-B", "hostname": "HOST-BATCH-B"},
+        environ_base={"REMOTE_ADDR": "127.0.0.1"},
+    )
+    assert res_b.status_code == 201
+
+    batch_payload_for_b = {
+        "batch_id": "batch-impersonate-1",
+        "device_id": "DEV-BATCH-B",
+        "transport": "DIRECT",
+        "events": [
+            {
+                "device_id": "DEV-BATCH-B",
+                "channel": "Security",
+                "event_id": 4624,
+                "record_id": 501,
+                "user": "bob",
+            }
+        ],
+    }
+
+    # Case 1: X-Device-Id=DEV-BATCH-A + token_a, but body device_id=DEV-BATCH-B -> 403
+    res_mismatch = client.post(
+        "/api/events/batch",
+        json=batch_payload_for_b,
+        headers={"X-Sensor-Token": token_a, "X-Device-Id": "DEV-BATCH-A"},
+    )
+    assert res_mismatch.status_code == 403
+
+    # Case 2: X-Device-Id=DEV-BATCH-B + token_a -> 401
+    res_swap = client.post(
+        "/api/events/batch",
+        json={**batch_payload_for_b, "batch_id": "batch-impersonate-2"},
+        headers={"X-Sensor-Token": token_a, "X-Device-Id": "DEV-BATCH-B"},
+    )
+    assert res_swap.status_code == 401
+
+
+def test_sensor_auth_db_lookup_exception_fails_closed(auth_test_env, monkeypatch):
+    """
+    Verifies that a database lookup exception in require_sensor_or_admin fails
+    closed (401) and never falls through to universal SENSOR_TOKEN authorization.
+    """
+    import backend.api.auth as auth_mod
+
+    client = auth_test_env["client"]
+    monkeypatch.setattr(auth_mod.config, "SENSOR_TOKEN", "universal-fallback-tok", raising=False)
+
+    def broken_get_conn(*_args, **_kwargs):
+        raise RuntimeError("simulated sqlite failure")
+
+    monkeypatch.setattr(auth_mod, "get_conn", broken_get_conn)
+
+    res = client.post(
+        "/api/events",
+        json={"device_id": "DEV-DB-ERR", "channel": "Security", "event_id": 4624, "record_id": 1},
+        headers={"X-Sensor-Token": "universal-fallback-tok", "X-Device-Id": "DEV-DB-ERR"},
+    )
+    assert res.status_code == 401
+    assert "unavailable" in res.get_json().get("error", "").lower()

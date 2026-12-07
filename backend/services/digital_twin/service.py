@@ -20,7 +20,7 @@ Key Functions:
 import json
 import logging
 from datetime import datetime, timezone
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, Optional
 import networkx as nx
 
 from backend.database.db import get_conn
@@ -28,7 +28,7 @@ from backend.database.db import get_conn
 logger = logging.getLogger(__name__)
 
 
-def build_networkx_graph(db_path: str = None) -> nx.Graph:
+def build_networkx_graph(db_path: str | None = None) -> nx.Graph:
     """
     Builds an in-memory NetworkX undirected graph from SQLite `devices` and `topology_edges` tables.
 
@@ -123,7 +123,7 @@ def _infer_gateway_topology(G: nx.Graph):
                        protocol="IP", port=None, evidence="Inferred local network reachability")
 
 
-def get_topology_graph(db_path: str = None) -> Dict[str, Any]:
+def get_topology_graph(db_path: str | None = None) -> Dict[str, Any]:
     """Returns cytoscape-compatible topology representation with both flat and nested attributes."""
     G = build_networkx_graph(db_path)
     nodes = []
@@ -185,7 +185,7 @@ def record_observed_connection(
     target_device: str,
     protocol: str = "TCP",
     port: Optional[int] = None,
-    db_path: str = None
+    db_path: str | None = None
 ):
     """Event-driven graph update: persists observed network communication."""
     if not source_device or not target_device or source_device == target_device:
@@ -204,7 +204,7 @@ def record_observed_connection(
         """, (source_device, target_device, protocol, port))
 
 
-def analyze_potential_propagation(source_node_id: str, source_risk: int, db_path: str = None) -> list:
+def analyze_potential_propagation(source_node_id: str, source_risk: int, db_path: str | None = None) -> list:
     """
     Computes single-hop and multi-hop propagation opportunities from a compromised source node.
     Compatible with existing test suite and endpoints.
@@ -239,7 +239,7 @@ def analyze_potential_propagation(source_node_id: str, source_risk: int, db_path
     return opportunities
 
 
-def run_propagation_simulation(source_device_id: str, source_risk: int = 70, incident_id: int = 0, db_path: str = None) -> dict:
+def run_propagation_simulation(source_device_id: str, source_risk: int = 70, incident_id: int = 0, db_path: str | None = None) -> dict:
     """
     Full Attack Propagation Simulation using NetworkX:
     Answers: "If this entity is compromised, what could potentially be reached next?"
@@ -336,4 +336,4 @@ def run_propagation_simulation(source_device_id: str, source_risk: int = 70, inc
     except Exception as err:
         logger.warning(f"Could not persist simulation record: {err}")
 
-    return result
+    return result

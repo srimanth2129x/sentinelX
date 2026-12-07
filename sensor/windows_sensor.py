@@ -21,6 +21,7 @@ import hashlib
 import requests
 from pathlib import Path
 from datetime import datetime, timezone
+from typing import Any
 from urllib.parse import urlsplit
 
 logging.basicConfig(
@@ -32,6 +33,24 @@ logger = logging.getLogger("sentineltwin-sensor")
 DEFAULT_SERVER = "http://127.0.0.1:5000"
 DEFAULT_INTERVAL = 5  # seconds between event polls
 DEFAULT_SENSOR_TOKEN = os.getenv("SENSOR_TOKEN", "").strip()
+_DIRECT_PROXIES: Any = {"http": None, "https": None}
+
+
+class ConnectivityState:
+    CONNECTING = "CONNECTING"
+    ONLINE = "ONLINE"
+    OFFLINE = "OFFLINE"
+    AUTHENTICATION_FAILED = "AUTHENTICATION_FAILED"
+    PENDING_AUTHORIZATION = "PENDING_AUTHORIZATION"
+    REVOKED = "REVOKED"
+    DEGRADED = "DEGRADED"
+
+
+def compute_backoff_delay(base_interval: float, consecutive_failures: int, max_delay: float = 60.0) -> float:
+    """Bounded exponential backoff to avoid excessive heartbeat/retry traffic."""
+    if consecutive_failures <= 0:
+        return max(0.5, float(base_interval))
+    return min(max_delay, max(1.0, float(base_interval)) * (2 ** min(consecutive_failures, 4)))
 
 # Build-time embedded server URL (injected during PyInstaller compilation)
 try:
@@ -408,7 +427,7 @@ def probe_transport(server_url: str, timeout: float = 1.5) -> bool:
     try:
         valid_server = validate_and_normalize_server_url(server_url)
         url = f"{valid_server}/api/health"
-        res = requests.get(url, timeout=timeout)
+        res = requests.get(url, timeout=timeout, proxies=_DIRECT_PROXIES)
         return res.status_code == 200 and res.json().get("status") == "ok"
     except Exception:
         return False
@@ -484,7 +503,7 @@ def register_with_server(
     server_url: str,
     device_id: str,
     device_file: Path | None = None,
-    token: str = None
+    token: str | None = None
 ) -> tuple[str, str | None]:
     """
     Registers the device with the central server via POST /api/sensor/register.
@@ -504,14 +523,33 @@ def register_with_server(
         "source_ip": get_local_ip(),
         "os": platform.system()
     }
-    headers = {"Content-Type": "application/json"}
+    headers = {
+        "Content-Type": "application/json",
+        "X-Device-Id": device_id,
+    }
     if token:
         headers["X-Sensor-Token"] = token
 
     try:
-        res = requests.post(url, json=payload, headers=headers, timeout=3.0)
-        data = res.json()
-        status = data.get("status", "PENDING").upper()
+        res = requests.post(url, json=payload, headers=headers, timeout=3.0, proxies=_DIRECT_PROXIES)
+        try:
+            data = res.json()
+        except Exception:
+            data = {}
+
+        if res.status_code == 401:
+            logger.warning("Sensor registration rejected (401 Unauthorized): invalid device credentials.")
+            return ConnectivityState.AUTHENTICATION_FAILED, token
+        if res.status_code == 403:
+            err_msg = str(data.get("error") or data.get("status") or "").upper()
+            if "REVOKED" in err_msg:
+                return ConnectivityState.REVOKED, token
+            return "PENDING", token
+        if res.status_code >= 500:
+            logger.warning(f"Sensor registration returned server error HTTP {res.status_code}.")
+            return ConnectivityState.DEGRADED, token
+
+        status = str(data.get("status", "PENDING")).upper()
         new_token = data.get("token") or token
         if new_token:
             save_device_credentials(device_id, new_token, device_file=target_file)
@@ -540,7 +578,7 @@ def write_crash_safe_drive_batch(
     drive_dir: Path,
     device_id: str,
     events: list[dict],
-    batch_id: str = None
+    batch_id: str | None = None
 ) -> tuple[bool, str]:
     """
     Crash-safe 8-step atomic Google Drive batch delivery sequence:
@@ -633,7 +671,7 @@ def drain_offline_queue(
     server_url: str,
     device_id: str,
     token: str,
-    session: requests.Session = None,
+    session: requests.Session | None = None,
     queue_file: Path | None = None
 ) -> int:
     """
@@ -676,11 +714,17 @@ def drain_offline_queue(
 
     client = session or requests
     try:
-        r = client.post(url, json=payload, headers=headers, timeout=10.0)
-        if r.status_code in (200, 201):
+        post_kwargs = {"json": payload, "headers": headers, "timeout": 10.0}
+        if session is None:
+            post_kwargs["proxies"] = _DIRECT_PROXIES
+        r = client.post(url, **post_kwargs)
+        if r.status_code in (200, 201, 202):
             logger.info(f"Successfully drained {len(events)} offline events to {server_url}")
             target_file.unlink(missing_ok=True)
             return len(events)
+        elif r.status_code == 401:
+            logger.warning("Offline queue drain rejected (401 Unauthorized): invalid device credentials.")
+            return 0
         elif r.status_code == 403:
             logger.warning("Device authorization required before draining offline queue (HTTP 403)")
             return 0
@@ -758,7 +802,7 @@ def _normalize_record(record, channel: str, device_id: str) -> dict:
 def read_channel_events(
     channel: str,
     last_checkpoint: int | None,
-    device_id: str = None,
+    device_id: str | None = None,
     max_events: int = 50,
     max_scan_chunks: int = 10
 ) -> tuple[list[dict], int]:
@@ -852,7 +896,7 @@ def read_windows_events(channels: list[str], max_events: int = 50) -> list[dict]
 def send_event(
     server: str,
     event: dict,
-    session: requests.Session = None,
+    session: requests.Session | None = None,
     token: str = DEFAULT_SENSOR_TOKEN,
     transport: str = "DIRECT"
 ) -> str:
@@ -875,11 +919,17 @@ def send_event(
     }
     client = session or requests
     try:
-        r = client.post(url, json=event, headers=headers, timeout=3.0)
-        if r.status_code in (200, 201):
+        post_kwargs = {"json": event, "headers": headers, "timeout": 3.0}
+        if session is None:
+            post_kwargs["proxies"] = _DIRECT_PROXIES
+        r = client.post(url, **post_kwargs)
+        if r.status_code in (200, 201, 202):
             return "sent"
         elif r.status_code == 409:
             return "duplicate"
+        elif r.status_code == 401:
+            logger.warning("Telemetry rejected by server (401 Unauthorized): invalid device credentials.")
+            return "unauthorized"
         elif r.status_code == 403:
             logger.warning(f"Telemetry rejected by server (403 Forbidden): {r.text[:100]}")
             return "forbidden"
@@ -891,10 +941,10 @@ def send_event(
 
 
 def run(
-    server: str = None,
-    interval: int = None,
-    private_server: str = None,
-    drive_dir: str = None
+    server: str | None = None,
+    interval: int | None = None,
+    private_server: str | None = None,
+    drive_dir: str | None = None
 ):
     """
     Main multi-transport sensor loop.
@@ -920,6 +970,9 @@ def run(
         interval = int(os.getenv("SENTINEL_INTERVAL") or cfg.get("interval") or DEFAULT_INTERVAL)
     if private_server is None:
         private_server = os.getenv("SENTINEL_PRIVATE_SERVER") or cfg.get("private_server") or None
+    if drive_dir is None:
+        drive_dir = os.getenv("SENTINEL_DRIVE_DIR") or cfg.get("drive_dir") or None
+    drive_path = Path(drive_dir) if drive_dir else None
     device_id, stored_token = get_or_create_device_id()
     token = stored_token or DEFAULT_SENSOR_TOKEN
 
@@ -963,13 +1016,23 @@ def run(
     else:
         logger.info("No existing checkpoints found. Initializing live monitoring checkpoints.")
 
-    # Persistent HTTP session
+    # Persistent HTTP session (bypass system HTTP_PROXY for local/private sensor traffic)
     session = requests.Session()
+    session.trust_env = False
     session.headers.update({
         "Content-Type": "application/json",
         "X-Sensor-Token": token,
         "X-Device-Id": device_id
     })
+
+    connectivity_state = ConnectivityState.CONNECTING
+    consecutive_failures = 0
+
+    def _set_connectivity(new_state: str):
+        nonlocal connectivity_state
+        if new_state != connectivity_state:
+            logger.info(f"[*] Connectivity State: {connectivity_state} -> {new_state}")
+            connectivity_state = new_state
 
     # Initial registration attempt
     reg_status = "UNKNOWN"
@@ -985,12 +1048,22 @@ def run(
             token = new_token
             session.headers["X-Sensor-Token"] = token
         logger.info(f"Registration status with private server: {reg_status}")
+    else:
+        _set_connectivity(ConnectivityState.OFFLINE)
 
     if reg_status == "PENDING":
+        _set_connectivity(ConnectivityState.PENDING_AUTHORIZATION)
         logger.info("[*] Device registered with central server.")
         logger.info("[*] Status: PENDING — Awaiting administrator approval in the SentinelTwin dashboard.")
         logger.info("[*] Please approve this device on the central server (Devices tab).")
+    elif reg_status == ConnectivityState.AUTHENTICATION_FAILED:
+        _set_connectivity(ConnectivityState.AUTHENTICATION_FAILED)
+    elif reg_status == ConnectivityState.REVOKED:
+        _set_connectivity(ConnectivityState.REVOKED)
+    elif reg_status == ConnectivityState.DEGRADED:
+        _set_connectivity(ConnectivityState.DEGRADED)
     elif reg_status == "AUTHORIZED":
+        _set_connectivity(ConnectivityState.ONLINE)
         logger.info("[+] Device AUTHORIZED by administrator!")
         logger.info("[+] Beginning live telemetry streaming.")
         logger.info(f"[+] Monitoring channels: {', '.join(channels)}")
@@ -1011,13 +1084,17 @@ def run(
             elif private_server and probe_transport(private_server):
                 current_mode = "PRIVATE_NETWORK"
                 target_url = private_server
+            elif drive_path and drive_path.exists():
+                current_mode = "GOOGLE_DRIVE"
+                target_url = None
             else:
                 current_mode = "OFFLINE_QUEUE"
                 target_url = None
 
-            # Interactive Approval Gating & Polling Loop
+            # Interactive Approval Gating & Polling Loop (also recovers if started offline)
             if current_mode in ("DIRECT", "PRIVATE_NETWORK"):
-                if reg_status == "PENDING":
+                if reg_status in ("UNKNOWN", "PENDING", ConnectivityState.AUTHENTICATION_FAILED, ConnectivityState.DEGRADED):
+                    _set_connectivity(ConnectivityState.CONNECTING)
                     poll_server = target_url or server
                     poll_status, new_tok = register_with_server(poll_server, device_id, token=token)
                     if new_tok:
@@ -1025,31 +1102,61 @@ def run(
                         session.headers["X-Sensor-Token"] = token
                     if poll_status == "AUTHORIZED":
                         reg_status = "AUTHORIZED"
+                        consecutive_failures = 0
+                        _set_connectivity(ConnectivityState.ONLINE)
                         logger.info("[+] Device AUTHORIZED by administrator!")
                         logger.info("[+] Beginning live telemetry streaming.")
                         logger.info(f"[+] Monitoring channels: {', '.join(channels)}")
-                    elif poll_status == "REVOKED":
+                    elif poll_status == ConnectivityState.AUTHENTICATION_FAILED:
+                        reg_status = ConnectivityState.AUTHENTICATION_FAILED
+                        consecutive_failures += 1
+                        _set_connectivity(ConnectivityState.AUTHENTICATION_FAILED)
+                        time.sleep(compute_backoff_delay(interval, consecutive_failures))
+                        continue
+                    elif poll_status == ConnectivityState.REVOKED:
                         reg_status = "REVOKED"
+                        consecutive_failures += 1
+                        _set_connectivity(ConnectivityState.REVOKED)
                         logger.warning("[-] Device authorization REVOKED by administrator.")
-                        time.sleep(interval)
+                        time.sleep(compute_backoff_delay(interval, consecutive_failures))
+                        continue
+                    elif poll_status == ConnectivityState.DEGRADED:
+                        reg_status = ConnectivityState.DEGRADED
+                        consecutive_failures += 1
+                        _set_connectivity(ConnectivityState.DEGRADED)
+                        time.sleep(compute_backoff_delay(interval, consecutive_failures))
                         continue
                     else:
+                        if poll_status in ("PENDING", "UNKNOWN"):
+                            reg_status = poll_status
+                        consecutive_failures += 1
+                        _set_connectivity(ConnectivityState.PENDING_AUTHORIZATION)
                         logger.info("[*] Status: PENDING — Waiting for administrator approval in dashboard...")
-                        time.sleep(interval)
+                        time.sleep(compute_backoff_delay(interval, consecutive_failures))
                         continue
                 elif reg_status == "REVOKED":
                     poll_server = target_url or server
                     poll_status, new_tok = register_with_server(poll_server, device_id, token=token)
                     if poll_status == "AUTHORIZED":
                         reg_status = "AUTHORIZED"
+                        consecutive_failures = 0
+                        _set_connectivity(ConnectivityState.ONLINE)
                         logger.info("[+] Device re-authorized by administrator! Resuming telemetry streaming.")
                     else:
+                        consecutive_failures += 1
+                        _set_connectivity(ConnectivityState.REVOKED)
                         logger.warning("[-] Device is REVOKED. Telemetry streaming paused.")
-                        time.sleep(interval)
+                        time.sleep(compute_backoff_delay(interval, consecutive_failures))
                         continue
+                else:
+                    consecutive_failures = 0
+                    _set_connectivity(ConnectivityState.ONLINE)
+            else:
+                consecutive_failures += 1
+                _set_connectivity(ConnectivityState.OFFLINE)
 
             # Auto-recovery: If Direct or Private HTTP is back online and authorized, drain offline queue first
-            if current_mode in ("DIRECT", "PRIVATE_NETWORK") and reg_status == "AUTHORIZED":
+            if current_mode in ("DIRECT", "PRIVATE_NETWORK") and target_url and reg_status == "AUTHORIZED":
                 drained = drain_offline_queue(target_url, device_id, token, session=session)
                 if drained > 0:
                     total_sent += drained
@@ -1074,7 +1181,7 @@ def run(
                 delivery_ok = True
 
                 # Delivery by active transport mode
-                if current_mode in ("DIRECT", "PRIVATE_NETWORK"):
+                if current_mode in ("DIRECT", "PRIVATE_NETWORK") and target_url:
                     for ev in events:
                         status = send_event(target_url, ev, session=session, token=token, transport=current_mode)
                         if status == "sent":
@@ -1084,14 +1191,23 @@ def run(
                         elif status == "duplicate":
                             batch_duplicates += 1
                             channel_cp = max(channel_cp, ev["record_id"])
+                        elif status == "unauthorized":
+                            reg_status = ConnectivityState.AUTHENTICATION_FAILED
+                            _set_connectivity(ConnectivityState.AUTHENTICATION_FAILED)
+                            batch_failed += 1
+                            delivery_ok = False
+                            enqueue_offline(events[events.index(ev):])
+                            break
                         elif status == "forbidden":
                             logger.warning("[-] Telemetry rejected (403 Forbidden). Device may be PENDING approval or REVOKED.")
                             reg_status = "PENDING"
+                            _set_connectivity(ConnectivityState.PENDING_AUTHORIZATION)
                             batch_failed += 1
                             delivery_ok = False
                             enqueue_offline(events[events.index(ev):])
                             break
                         else:
+                            _set_connectivity(ConnectivityState.DEGRADED)
                             batch_failed += 1
                             delivery_ok = False
                             enqueue_offline(events[events.index(ev):])
@@ -1103,7 +1219,7 @@ def run(
                         checkpoints[channel] = channel_cp
                         save_checkpoints(checkpoints)
 
-                elif current_mode == "GOOGLE_DRIVE":
+                elif current_mode == "GOOGLE_DRIVE" and drive_path is not None:
                     # Crash-safe atomic 8-step sequence
                     success, b_id = write_crash_safe_drive_batch(drive_path, device_id, events)
                     if success:

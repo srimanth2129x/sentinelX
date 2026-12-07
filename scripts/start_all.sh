@@ -42,18 +42,23 @@ BACKEND_PID=""
 FRONTEND_PID=""
 SENSOR_PID=""
 
+stop_tree() {
+    local pid="$1"
+    if [[ -n "$pid" ]]; then
+        if command -v pkill >/dev/null 2>&1; then
+            pkill -TERM -P "$pid" 2>/dev/null || true
+        fi
+        kill -TERM "$pid" 2>/dev/null || true
+    fi
+}
+
 cleanup() {
+    trap - SIGINT SIGTERM EXIT
     echo ""
     echo "[!] Stopping SentinelTwin background services..."
-    if [[ -n "$SENSOR_PID" ]]; then
-        kill "$SENSOR_PID" 2>/dev/null || true
-    fi
-    if [[ -n "$FRONTEND_PID" ]]; then
-        kill "$FRONTEND_PID" 2>/dev/null || true
-    fi
-    if [[ -n "$BACKEND_PID" ]]; then
-        kill "$BACKEND_PID" 2>/dev/null || true
-    fi
+    stop_tree "$SENSOR_PID"
+    stop_tree "$FRONTEND_PID"
+    stop_tree "$BACKEND_PID"
     echo "[+] Done."
     exit 0
 }
