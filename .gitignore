@@ -40,6 +40,11 @@ build/
 
 # Scratch scripts and temporary files
 scratch/
+.scannerwork/
+.coverage
+coverage.xml
+coverage/
+frontend/coverage/
 
 # Retired Electron individual-user application
 individual-user-app/
