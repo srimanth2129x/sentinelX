@@ -623,3 +623,309 @@ async fn rbac_cross_tenant_isolation_and_device_lifecycle() {
         .unwrap();
     assert_eq!(rev_rot.status(), StatusCode::FORBIDDEN);
 }
+
+#[tokio::test]
+async fn cross_tenant_device_registration_returns_conflict() {
+    let store = Arc::new(InMemoryStore::default());
+    let settings = test_settings(true);
+
+    let boot_a = bootstrap_initial_admin(
+        store.as_ref(),
+        store.as_ref(),
+        store.as_ref(),
+        BootstrapAdminInput {
+            org_name: "Org Alpha".to_string(),
+            org_slug: "alpha-reg".to_string(),
+            email: "admin-a@alpha.local".to_string(),
+            password: "AlphaPassword!123".to_string(),
+        },
+    )
+    .await
+    .unwrap();
+
+    // Create Org Beta directly in the store
+    let org_b_id = Uuid::new_v4();
+    let org_b_enroll_key = "enroll-beta-key-secret";
+    OrganizationRepository::create(
+        store.as_ref(),
+        &Organization {
+            id: org_b_id,
+            name: "Org Beta".to_string(),
+            slug: "beta-reg".to_string(),
+            enrollment_key_hash: sha256_hex(org_b_enroll_key),
+            created_at: Utc::now(),
+        },
+    )
+    .await
+    .unwrap();
+
+    let app = build_test_app(store, settings);
+
+    let reg_a = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sensor/register")
+                .header("content-type", "application/json")
+                .header("x-enrollment-key", &boot_a.enrollment_key)
+                .body(Body::from(
+                    json!({ "device_id": "SHARED-DEV-1", "hostname": "HOST-1" }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(reg_a.status(), StatusCode::CREATED);
+
+    let reg_b = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sensor/register")
+                .header("content-type", "application/json")
+                .header("x-enrollment-key", org_b_enroll_key)
+                .body(Body::from(
+                    json!({ "device_id": "SHARED-DEV-1", "hostname": "HOST-2" }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(reg_b.status(), StatusCode::CONFLICT);
+}
+
+#[tokio::test]
+async fn deactivated_user_jwt_rejected_and_sensor_auth_errors_uniform() {
+    let store = Arc::new(InMemoryStore::default());
+    let settings = test_settings(true);
+    let boot = bootstrap_initial_admin(
+        store.as_ref(),
+        store.as_ref(),
+        store.as_ref(),
+        BootstrapAdminInput {
+            org_name: "Org Sec".to_string(),
+            org_slug: "org-sec".to_string(),
+            email: "admin@sec.local".to_string(),
+            password: "SecPassword!123".to_string(),
+        },
+    )
+    .await
+    .unwrap();
+
+    let app = build_test_app(store.clone(), settings);
+
+    let login_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({ "email": "admin@sec.local", "password": "SecPassword!123" }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(login_resp.status(), StatusCode::OK);
+    let login_json: Value =
+        serde_json::from_slice(&login_resp.into_body().collect().await.unwrap().to_bytes())
+            .unwrap();
+    let jwt = login_json["access_token"].as_str().unwrap().to_string();
+
+    // Deactivate user in store
+    {
+        let mut users = store.users.lock().unwrap();
+        users.iter_mut().for_each(|u| u.is_active = false);
+    }
+
+    let me_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("GET")
+                .uri("/api/v1/auth/me")
+                .header("authorization", format!("Bearer {jwt}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(me_resp.status(), StatusCode::UNAUTHORIZED);
+
+    // Seed a revoked device and compare against unknown device
+    let now = Utc::now();
+    store.devices.lock().unwrap().push(Device {
+        id: "DEV-REVOKED".to_string(),
+        org_id: boot.org_id,
+        hostname: "HOST-REVOKED".to_string(),
+        os: "Windows".to_string(),
+        source_ip: None,
+        auth_status: DeviceTrustStatus::Revoked,
+        sensor_token_hash: Some(sha256_hex("valid-but-revoked-tok")),
+        token_version: 1,
+        last_seen: Some(now),
+        created_at: now,
+        updated_at: now,
+    });
+
+    let unknown_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/events")
+                .header("content-type", "application/json")
+                .header("x-device-id", "DEV-DOES-NOT-EXIST")
+                .header("x-sensor-token", "any-token")
+                .body(Body::from(json!({ "event_id": 4688 }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(unknown_resp.status(), StatusCode::UNAUTHORIZED);
+    let unknown_body = unknown_resp.into_body().collect().await.unwrap().to_bytes();
+
+    let revoked_bad_tok_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/events")
+                .header("content-type", "application/json")
+                .header("x-device-id", "DEV-REVOKED")
+                .header("x-sensor-token", "wrong-token")
+                .body(Body::from(json!({ "event_id": 4688 }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(revoked_bad_tok_resp.status(), StatusCode::UNAUTHORIZED);
+    let revoked_bad_body = revoked_bad_tok_resp.into_body().collect().await.unwrap().to_bytes();
+    let unknown_json: Value = serde_json::from_slice(&unknown_body).unwrap();
+    let revoked_bad_json: Value = serde_json::from_slice(&revoked_bad_body).unwrap();
+    assert_eq!(unknown_json["error"]["code"], revoked_bad_json["error"]["code"]);
+    assert_eq!(unknown_json["error"]["message"], revoked_bad_json["error"]["message"]);
+    assert_eq!(unknown_json["error"]["details"], revoked_bad_json["error"]["details"]);
+
+    let revoked_valid_tok_resp = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/events")
+                .header("content-type", "application/json")
+                .header("x-device-id", "DEV-REVOKED")
+                .header("x-sensor-token", "valid-but-revoked-tok")
+                .body(Body::from(json!({ "event_id": 4688 }).to_string()))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(revoked_valid_tok_resp.status(), StatusCode::FORBIDDEN);
+}
+
+#[tokio::test]
+async fn revoked_device_reauthorization_rotates_token() {
+    let store = Arc::new(InMemoryStore::default());
+    let settings = test_settings(true);
+    let boot = bootstrap_initial_admin(
+        store.as_ref(),
+        store.as_ref(),
+        store.as_ref(),
+        BootstrapAdminInput {
+            org_name: "Org Rot".to_string(),
+            org_slug: "org-rot".to_string(),
+            email: "admin@rot.local".to_string(),
+            password: "RotPassword!123".to_string(),
+        },
+    )
+    .await
+    .unwrap();
+    let app = build_test_app(store.clone(), settings);
+
+    let login_resp = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/auth/login")
+                .header("content-type", "application/json")
+                .body(Body::from(
+                    json!({ "email": "admin@rot.local", "password": "RotPassword!123" }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let login_json: Value =
+        serde_json::from_slice(&login_resp.into_body().collect().await.unwrap().to_bytes())
+            .unwrap();
+    let jwt = login_json["access_token"].as_str().unwrap().to_string();
+
+    // Register DEV-REAUTH
+    let reg = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/sensor/register")
+                .header("content-type", "application/json")
+                .header("x-enrollment-key", &boot.enrollment_key)
+                .body(Body::from(
+                    json!({ "device_id": "DEV-REAUTH", "hostname": "HOST-REAUTH" }).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(reg.status(), StatusCode::CREATED);
+    let reg_json: Value =
+        serde_json::from_slice(&reg.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    let initial_tok = reg_json["token"].as_str().unwrap().to_string();
+
+    // Revoke DEV-REAUTH
+    let rev = app
+        .clone()
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/devices/DEV-REAUTH/revoke")
+                .header("authorization", format!("Bearer {jwt}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(rev.status(), StatusCode::OK);
+
+    // Re-authorize DEV-REAUTH -> must issue a new token and invalidate the old one
+    let reauth = app
+        .oneshot(
+            Request::builder()
+                .method("POST")
+                .uri("/api/v1/devices/DEV-REAUTH/authorize")
+                .header("authorization", format!("Bearer {jwt}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(reauth.status(), StatusCode::OK);
+    let reauth_json: Value =
+        serde_json::from_slice(&reauth.into_body().collect().await.unwrap().to_bytes()).unwrap();
+    let new_tok = reauth_json["issued_token"]
+        .as_str()
+        .expect("re-authorizing revoked device must issue a fresh token");
+    assert_ne!(new_tok, initial_tok);
+
+    let stored_hash = DeviceRepository::find_by_id_in_org(store.as_ref(), "DEV-REAUTH", boot.org_id)
+        .await
+        .unwrap()
+        .unwrap()
+        .sensor_token_hash
+        .unwrap();
+    assert!(!verify_sha256_token(&initial_tok, &stored_hash));
+    assert!(verify_sha256_token(new_tok, &stored_hash));
+}

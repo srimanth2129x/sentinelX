@@ -33,14 +33,27 @@ pub fn compat_router() -> Router<Arc<AppState>> {
         .route("/events/batch", post(ingest_batch_events))
 }
 
-fn parse_event_timestamp(payload: &NormalizedEventPayload) -> DateTime<Utc> {
+fn parse_event_timestamp(
+    payload: &NormalizedEventPayload,
+    now: DateTime<Utc>,
+    request_id: &str,
+) -> Result<DateTime<Utc>, AppError> {
     let raw = payload
         .event_timestamp
         .as_deref()
-        .or(payload.timestamp.as_deref());
-    raw.and_then(|s| DateTime::parse_from_rfc3339(s).ok())
-        .map(|dt| dt.with_timezone(&Utc))
-        .unwrap_or_else(Utc::now)
+        .or(payload.timestamp.as_deref())
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    match raw {
+        None => Ok(now),
+        Some(s) => DateTime::parse_from_rfc3339(s)
+            .map(|dt| dt.with_timezone(&Utc))
+            .map_err(|_| AppError::BadRequest {
+                code: "INVALID_TIMESTAMP",
+                message: "Malformed event_timestamp; expected RFC3339".to_string(),
+                request_id: request_id.to_string(),
+            }),
+    }
 }
 
 fn to_telemetry_record(
@@ -49,16 +62,18 @@ fn to_telemetry_record(
     transport: &str,
     payload: &NormalizedEventPayload,
     now: DateTime<Utc>,
-) -> TelemetryEventRecord {
+    request_id: &str,
+) -> Result<TelemetryEventRecord, AppError> {
+    let event_timestamp = parse_event_timestamp(payload, now, request_id)?;
     let raw_payload = serde_json::to_value(payload).unwrap_or(serde_json::Value::Null);
-    TelemetryEventRecord {
+    Ok(TelemetryEventRecord {
         id: Uuid::new_v4(),
         org_id,
         device_id: device_id.to_string(),
         channel: payload.channel.clone(),
         record_id: payload.record_id,
         event_id: payload.event_id,
-        event_timestamp: parse_event_timestamp(payload),
+        event_timestamp,
         source: payload.source.clone(),
         event_type: payload.event_type.clone(),
         hostname: payload.hostname.clone().or_else(|| payload.computer.clone()),
@@ -69,7 +84,7 @@ fn to_telemetry_record(
         transport: transport.to_string(),
         raw_payload,
         ingested_at: now,
-    }
+    })
 }
 
 fn map_enqueue_error(err: EnqueueError, request_id: String) -> AppError {
@@ -139,7 +154,14 @@ async fn ingest_single_event(
         .or_else(|| payload.transport.as_deref().map(str::trim).filter(|s| !s.is_empty()))
         .unwrap_or("DIRECT");
 
-    let record = to_telemetry_record(device.org_id, &device.id, transport, &payload, Utc::now());
+    let record = to_telemetry_record(
+        device.org_id,
+        &device.id,
+        transport,
+        &payload,
+        Utc::now(),
+        &request_id,
+    )?;
 
     let outcome = state
         .ingestion
@@ -253,8 +275,8 @@ async fn ingest_batch_events(
     let mut records: Vec<TelemetryEventRecord> = payload
         .events
         .iter()
-        .map(|ev| to_telemetry_record(device.org_id, &device.id, &transport, ev, now))
-        .collect();
+        .map(|ev| to_telemetry_record(device.org_id, &device.id, &transport, ev, now, &request_id))
+        .collect::<Result<Vec<_>, _>>()?;
 
     records.sort_by(|a, b| {
         a.event_timestamp

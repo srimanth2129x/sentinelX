@@ -1357,6 +1357,50 @@ fn test_concurrent_forwarder_isolation_during_spill_reservation() {
 }
 
 #[test]
+fn test_spill_preserves_interleaved_in_flight_record() {
+    let test_dir = unique_temp_dir("interleaved_in_flight");
+    let db_path = test_dir.join("main.db");
+    let spill_dir = test_dir.join("spill");
+    fs::create_dir_all(&spill_dir).unwrap();
+    let mut store = QueueStore::open(&db_path).unwrap();
+    store.begin_epoch("Security", 1, 1).unwrap();
+    for id in 1..=3 {
+        let event = sample_normalized_event("Security", id, 4624);
+        store
+            .commit_disposition(
+                "Security",
+                1,
+                id,
+                Some(4624),
+                None,
+                TerminalDisposition::Queued(&event),
+            )
+            .unwrap();
+    }
+    store.connection().execute(
+        "UPDATE event_queue SET status = 'IN_FLIGHT' WHERE channel = 'Security' AND epoch_id = 1 AND record_id = 2",
+        [],
+    ).unwrap();
+
+    let spill = create_cold_spill_partition(store.connection_mut(), &spill_dir, "Security", 2)
+        .unwrap()
+        .expect("queued records should spill");
+    assert_eq!(spill.event_count, 2);
+    assert_eq!(store.connection().query_row(
+        "SELECT status FROM event_queue WHERE channel = 'Security' AND epoch_id = 1 AND record_id = 2",
+        [],
+        |row| row.get::<_, String>(0),
+    ).unwrap(), "IN_FLIGHT");
+    assert_eq!(
+        read_spill_events(Path::new(&spill.file_path))
+            .unwrap()
+            .len(),
+        2
+    );
+    let _ = fs::remove_dir_all(&test_dir);
+}
+
+#[test]
 fn test_reconciler_idempotency_repeated_execution() {
     let test_dir = unique_temp_dir("reconciler_idempotency");
     let db_path = test_dir.join("main.db");

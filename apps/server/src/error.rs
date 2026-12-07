@@ -48,6 +48,11 @@ pub enum AppError {
         message: String,
         request_id: String,
     },
+    UnprocessableEntity {
+        code: &'static str,
+        message: String,
+        request_id: String,
+    },
     ServiceUnavailable {
         code: &'static str,
         message: String,
@@ -76,7 +81,12 @@ impl AppError {
             Self::Unauthorized {
                 message,
                 request_id,
-            } => (StatusCode::UNAUTHORIZED, "UNAUTHORIZED", message, request_id),
+            } => (
+                StatusCode::UNAUTHORIZED,
+                "UNAUTHORIZED",
+                message,
+                request_id,
+            ),
             Self::Forbidden {
                 message,
                 request_id,
@@ -99,6 +109,11 @@ impl AppError {
                 message,
                 request_id,
             ),
+            Self::UnprocessableEntity {
+                code,
+                message,
+                request_id,
+            } => (StatusCode::UNPROCESSABLE_ENTITY, code, message, request_id),
             Self::ServiceUnavailable {
                 code,
                 message,

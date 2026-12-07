@@ -133,8 +133,11 @@ impl IngestionQueue {
                             if let Ok(JobOutcome::Batch(ref batch_out)) = res {
                                 let _ = dev.touch_last_seen_in_org(&device_id, org_id, now).await;
                                 if !batch_out.duplicate_batch && batch_out.processed_events > 0 {
-                                    for ev in &events {
-                                        run_post_persist_eval(eval.as_ref(), obs.as_ref(), ev).await;
+                                    for &idx in &batch_out.ingested_indices {
+                                        if let Some(ev) = events.get(idx) {
+                                            run_post_persist_eval(eval.as_ref(), obs.as_ref(), ev)
+                                                .await;
+                                        }
                                     }
                                 }
                             }

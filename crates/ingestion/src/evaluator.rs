@@ -121,6 +121,19 @@ impl IntelligenceEvaluator for PyO3IntelligenceEvaluator {
         &self,
         event: &TelemetryEventRecord,
     ) -> Result<Option<EvaluationSummary>, String> {
+        let parent_process = event
+            .raw_payload
+            .get("parent_process")
+            .and_then(|v| v.as_str())
+            .or_else(|| {
+                event
+                    .raw_payload
+                    .get("details")
+                    .and_then(|d| d.get("ParentImage").or_else(|| d.get("parent_process")))
+                    .and_then(|v| v.as_str())
+            });
+        let details = event.raw_payload.get("details");
+
         let event_json = json!({
             "event_id": event.event_id,
             "channel": event.channel,
@@ -130,20 +143,23 @@ impl IntelligenceEvaluator for PyO3IntelligenceEvaluator {
             "user": event.username,
             "username": event.username,
             "process_name": event.process_name,
+            "parent_process": parent_process,
             "command_line": event.command_line,
             "source_ip": event.source_ip,
             "device_id": event.device_id,
             "record_id": event.record_id,
+            "details": details,
         });
 
         let entity_key = format!("{}:{}", event.org_id, event.device_id);
         let cyberdna = if self.use_native_cyberdna {
             let metric_key = format!("evt_{}_freq", event.event_id);
             let peer_group = format!("{}:workstations", event.org_id);
+            let observation = extract_cyberdna_observation(event);
             let cdna = self.native_cyberdna.evaluate_and_update(
                 &metric_key,
                 &entity_key,
-                1.0,
+                observation,
                 true,
                 &peer_group,
                 CyberDnaEngine::DEFAULT_ALPHA,
@@ -281,4 +297,21 @@ impl IntelligenceEvaluator for PyO3IntelligenceEvaluator {
             triage_level,
         }))
     }
+}
+
+fn extract_cyberdna_observation(event: &TelemetryEventRecord) -> f64 {
+    for key in ["observation", "metric_value", "bytes_sent", "duration_ms"] {
+        if let Some(val) = event
+            .raw_payload
+            .get(key)
+            .and_then(|v| v.as_f64())
+            .filter(|f| f.is_finite())
+        {
+            return val;
+        }
+    }
+    if let Some(cmd) = event.command_line.as_deref().filter(|s| !s.is_empty()) {
+        return cmd.len() as f64;
+    }
+    1.0
 }

@@ -61,6 +61,28 @@ impl FromRequestParts<Arc<AppState>> for AuthenticatedUser {
             request_id: request_id.clone(),
         })?;
 
+        match state.users.find_by_id_in_org(ctx.user_id, ctx.org_id).await {
+            Ok(Some(user)) if user.is_active => {}
+            Ok(Some(_)) => {
+                return Err(AppError::Unauthorized {
+                    message: "User account is deactivated".to_string(),
+                    request_id,
+                });
+            }
+            Ok(None) => {
+                return Err(AppError::Unauthorized {
+                    message: "User account is not active".to_string(),
+                    request_id,
+                });
+            }
+            Err(sentineltwin_storage::StorageError::InvalidConfig(_)) => {
+                // Offline/unconfigured repository mode (e.g., health/readiness unit tests).
+            }
+            Err(_) => {
+                return Err(AppError::Internal { request_id });
+            }
+        }
+
         Ok(Self(ctx))
     }
 }
@@ -129,9 +151,25 @@ pub async fn authenticate_sensor(
             request_id: request_id.to_string(),
         })?
         .ok_or_else(|| AppError::Unauthorized {
-            message: "Unauthorized: Unknown sensor device".to_string(),
+            message: "Unauthorized: Invalid device credentials".to_string(),
             request_id: request_id.to_string(),
         })?;
+
+    let expected_hash = device
+        .sensor_token_hash
+        .as_deref()
+        .filter(|h| !h.is_empty())
+        .ok_or_else(|| AppError::Unauthorized {
+            message: "Unauthorized: Invalid device credentials".to_string(),
+            request_id: request_id.to_string(),
+        })?;
+
+    if !verify_sha256_token(sensor_token, expected_hash) {
+        return Err(AppError::Unauthorized {
+            message: "Unauthorized: Invalid device credentials".to_string(),
+            request_id: request_id.to_string(),
+        });
+    }
 
     match device.auth_status {
         DeviceTrustStatus::Revoked => {
@@ -147,22 +185,6 @@ pub async fn authenticate_sensor(
             });
         }
         DeviceTrustStatus::Authorized => {}
-    }
-
-    let expected_hash = device
-        .sensor_token_hash
-        .as_deref()
-        .filter(|h| !h.is_empty())
-        .ok_or_else(|| AppError::Unauthorized {
-            message: "Unauthorized: Device has no active sensor token".to_string(),
-            request_id: request_id.to_string(),
-        })?;
-
-    if !verify_sha256_token(sensor_token, expected_hash) {
-        return Err(AppError::Unauthorized {
-            message: "Unauthorized: Invalid sensor token for this device".to_string(),
-            request_id: request_id.to_string(),
-        });
     }
 
     Ok(device)

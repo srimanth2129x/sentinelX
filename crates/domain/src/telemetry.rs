@@ -35,4 +35,5 @@ pub struct BatchIngestOutcome {
     pub processed_events: usize,
     pub duplicate_events: usize,
     pub total_events: usize,
+    pub ingested_indices: Vec<usize>,
 }

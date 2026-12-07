@@ -100,44 +100,51 @@ impl TelemetryRepository for PgTelemetryRepository {
     ) -> Result<BatchIngestOutcome, StorageError> {
         let mut tx = self.pool.begin().await?;
 
-        let existing = sqlx::query(
-            "SELECT batch_id FROM processed_batches WHERE org_id = $1 AND batch_id = $2",
+        let claimed = sqlx::query(
+            "INSERT INTO processed_batches (org_id, batch_id, device_id, transport, event_count, processed_at)
+             VALUES ($1, $2, $3, $4, 0, $5)
+             ON CONFLICT (org_id, batch_id) DO NOTHING
+             RETURNING batch_id",
         )
         .bind(org_id)
         .bind(batch_id)
+        .bind(device_id)
+        .bind(transport)
+        .bind(now)
         .fetch_optional(&mut *tx)
         .await?;
 
-        if existing.is_some() {
+        if claimed.is_none() {
             tx.rollback().await?;
             return Ok(BatchIngestOutcome {
                 duplicate_batch: true,
                 processed_events: 0,
                 duplicate_events: 0,
                 total_events: events.len(),
+                ingested_indices: Vec::new(),
             });
         }
 
         let mut processed = 0usize;
         let mut duplicates = 0usize;
-        for ev in events {
+        let mut ingested_indices = Vec::new();
+        for (idx, ev) in events.iter().enumerate() {
             match Self::insert_event_tx(&mut tx, ev).await? {
-                SingleIngestOutcome::Ingested => processed += 1,
+                SingleIngestOutcome::Ingested => {
+                    processed += 1;
+                    ingested_indices.push(idx);
+                }
                 SingleIngestOutcome::DuplicateIgnored => duplicates += 1,
             }
         }
 
         sqlx::query(
-            "INSERT INTO processed_batches (org_id, batch_id, device_id, transport, event_count, processed_at)
-             VALUES ($1, $2, $3, $4, $5, $6)
-             ON CONFLICT (org_id, batch_id) DO NOTHING",
+            "UPDATE processed_batches SET event_count = $1
+             WHERE org_id = $2 AND batch_id = $3",
         )
+        .bind(processed as i32)
         .bind(org_id)
         .bind(batch_id)
-        .bind(device_id)
-        .bind(transport)
-        .bind(processed as i32)
-        .bind(now)
         .execute(&mut *tx)
         .await?;
 
@@ -148,6 +155,7 @@ impl TelemetryRepository for PgTelemetryRepository {
             processed_events: processed,
             duplicate_events: duplicates,
             total_events: events.len(),
+            ingested_indices,
         })
     }
 }

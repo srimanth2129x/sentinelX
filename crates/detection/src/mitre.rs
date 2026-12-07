@@ -263,8 +263,16 @@ impl MitreMapper {
         }
 
         // Rule 4: T1543.003 - Windows Service Creation
+        let base_proc = proc_name
+            .rsplit(['\\', '/'])
+            .next()
+            .unwrap_or(proc_name.as_str());
+        let is_sc_proc = base_proc == "sc"
+            || base_proc == "sc.exe"
+            || cmd_line.starts_with("sc ")
+            || cmd_line.starts_with("sc.exe ");
         if event_id == "7045"
-            || (proc_name.contains("sc") && cmd_line.contains("create"))
+            || (is_sc_proc && cmd_line.contains("create"))
             || cmd_line.contains("new-service")
         {
             return Some(build_match(
@@ -378,10 +386,15 @@ impl MitreMapper {
         }
 
         // Rule 9: T1053.005 - Scheduled Task
+        let schtasks_persistence = (proc_name.contains("schtasks") || cmd_line.contains("schtasks"))
+            && (cmd_line.contains("/create")
+                || cmd_line.contains("/change")
+                || cmd_line.contains("/xml")
+                || cmd_line.contains("-create")
+                || cmd_line.contains("register-scheduledtask"));
         if event_id == "4698"
             || event_id == "scheduled_task_created"
-            || proc_name.contains("schtasks")
-            || cmd_line.contains("schtasks")
+            || schtasks_persistence
         {
             return Some(build_match(
                 T1053_005,

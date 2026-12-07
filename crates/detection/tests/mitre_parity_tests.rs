@@ -211,3 +211,25 @@ async fn golden_parity_all_11_mitre_techniques_and_edge_cases() {
         }
     }
 }
+
+#[test]
+fn schtasks_query_not_misclassified_as_persistence() {
+    let query_event = serde_json::json!({
+        "event_type": "process_start",
+        "process_name": "schtasks.exe",
+        "command_line": "schtasks /query /fo LIST /v"
+    });
+    assert!(
+        MitreMapper::evaluate(&query_event, &[], &[]).is_none(),
+        "read-only schtasks /query must not trigger T1053.005"
+    );
+
+    let create_event = serde_json::json!({
+        "event_type": "process_start",
+        "process_name": "schtasks.exe",
+        "command_line": "schtasks /create /tn Updater /tr C:\\temp\\run.exe /sc daily"
+    });
+    let matched = MitreMapper::evaluate(&create_event, &[], &[])
+        .expect("schtasks /create must still trigger T1053.005");
+    assert_eq!(matched.technique_id, "T1053.005");
+}

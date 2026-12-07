@@ -75,13 +75,15 @@ async fn authorize_device(
             request_id: request_id.clone(),
         })?;
 
-    let (issued_token, token_hash) = if existing.sensor_token_hash.is_none() {
-        let tok = generate_prefixed_token("st-tok-");
-        let hash = sha256_hex(&tok);
-        (Some(tok), Some(hash))
-    } else {
-        (None, None)
-    };
+    let (issued_token, token_hash) =
+        if existing.sensor_token_hash.is_none() || existing.auth_status == DeviceTrustStatus::Revoked
+        {
+            let tok = generate_prefixed_token("st-tok-");
+            let hash = sha256_hex(&tok);
+            (Some(tok), Some(hash))
+        } else {
+            (None, None)
+        };
 
     let updated = state
         .devices

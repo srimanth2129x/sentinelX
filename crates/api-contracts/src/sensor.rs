@@ -35,9 +35,11 @@ pub struct NormalizedEventPayload {
     pub device_id: Option<String>,
     pub username: Option<String>,
     pub process_name: Option<String>,
+    pub parent_process: Option<String>,
     pub command_line: Option<String>,
     pub source_ip: Option<String>,
     pub transport: Option<String>,
+    pub details: Option<serde_json::Value>,
 }
 
 fn default_channel() -> String {

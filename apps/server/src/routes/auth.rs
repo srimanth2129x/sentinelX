@@ -73,7 +73,15 @@ async fn login(
         });
     };
 
-    if !user.is_active || !verify_password(&payload.password, &user.password_hash) {
+    let password = payload.password;
+    let password_hash = user.password_hash.clone();
+    let password_ok = tokio::task::spawn_blocking(move || verify_password(&password, &password_hash))
+        .await
+        .map_err(|_| AppError::Internal {
+            request_id: request_id.clone(),
+        })?;
+
+    if !user.is_active || !password_ok {
         return Err(AppError::Unauthorized {
             message: "Invalid email or password".to_string(),
             request_id,

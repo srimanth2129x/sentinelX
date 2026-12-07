@@ -224,12 +224,16 @@ pub fn reconcile_orphan_spills(
                     let active_matches: usize = conn.query_row(
                         "SELECT COUNT(*) FROM event_queue
                          WHERE channel = ?1 AND epoch_id = ?2
-                           AND record_id >= ?3 AND record_id <= ?4",
+                            AND record_id >= ?3 AND record_id <= ?4
+                            ",
                         params![meta.channel, meta.epoch_id, meta.min_id, meta.max_id],
                         |row| row.get(0),
                     )?;
 
-                    if active_matches > 0 {
+                    // An orphan is disposable only when the active queue contains the
+                    // complete partition.  A non-zero range count may include unrelated
+                    // IN_FLIGHT/ACKED records and must never destroy the spill file.
+                    if active_matches as i64 == meta.count {
                         // Case A: Rows still exist in active queue. Crash was before delete/commit.
                         // Active queue is authoritative -> delete duplicate orphan file.
                         let _ = std::fs::remove_file(&path);
@@ -288,8 +292,9 @@ pub fn reconcile_orphan_spills(
         {
             let active_matches: usize = conn.query_row(
                 "SELECT COUNT(*) FROM main.event_queue
-                 WHERE channel = ?1 AND epoch_id = ?2
-                   AND record_id >= ?3 AND record_id <= ?4",
+                  WHERE channel = ?1 AND epoch_id = ?2
+                    AND record_id >= ?3 AND record_id <= ?4
+                    ",
                 params![
                     entry.channel,
                     entry.epoch_id,
@@ -299,7 +304,7 @@ pub fn reconcile_orphan_spills(
                 |row| row.get(0),
             )?;
 
-            if active_matches > 0 {
+            if active_matches as i64 == entry.event_count {
                 // Active queue STILL holds the records!
                 // If status is FINALIZED and file is valid with matching SHA256 -> complete transfer
                 if (entry.status == spill_status::FINALIZED
@@ -322,6 +327,10 @@ pub fn reconcile_orphan_spills(
                     if part_count == entry.event_count {
                         let sha = compute_file_sha256(&file_path).unwrap_or_default();
                         let matches = match &entry.sha256 {
+                            // PENDING_SEAL deliberately has no digest yet.  A valid,
+                            // complete partition is sealed by calculating its first
+                            // digest; never compare it to the marker string.
+                            Some(expected) if expected == "PENDING_SEAL" => !sha.is_empty(),
                             Some(expected) => sha.eq_ignore_ascii_case(expected.trim()),
                             None => !sha.is_empty(),
                         };
@@ -332,7 +341,8 @@ pub fn reconcile_orphan_spills(
                             tx.execute(
                                 "DELETE FROM main.event_queue
                              WHERE channel = ?1 AND epoch_id = ?2
-                               AND record_id >= ?3 AND record_id <= ?4",
+                                AND record_id >= ?3 AND record_id <= ?4
+                                AND status IN ('RESERVED_FOR_SPILL', 'QUEUED')",
                                 params![
                                     entry.channel,
                                     entry.epoch_id,
@@ -424,7 +434,14 @@ pub fn reconcile_orphan_spills(
                     report.lost_partitions_audited += 1;
                     continue;
                 }
-                let sha = compute_file_sha256(&file_path).unwrap_or_default();
+                let sha = match compute_file_sha256(&file_path) {
+                    Ok(sha) if !sha.is_empty() => sha,
+                    _ => {
+                        // A transient read failure must not turn a valid partition
+                        // into a sealed manifest with an empty digest.
+                        continue;
+                    }
+                };
                 conn.execute(
                     "UPDATE main.spill_manifest SET sha256 = ?1, status = 'SEALED' WHERE partition_id = ?2",
                     params![sha, entry.partition_id],

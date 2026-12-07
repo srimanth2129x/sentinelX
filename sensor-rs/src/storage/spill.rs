@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read};
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use super::alerts::{AlertSeverity, persist_alert};
@@ -17,6 +18,8 @@ pub const DEFAULT_SPILL_EVENT_LIMIT: usize = 50_000;
 
 /// Buffer size for streaming SHA-256 calculation (64 KiB).
 pub const SHA256_CHUNK_SIZE: usize = 64 * 1024;
+
+static SPILL_ID_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 /// Manifest status values for cold spill partitions.
 pub mod spill_status {
@@ -98,9 +101,10 @@ pub fn generate_spill_filename(channel: &str) -> String {
         .collect();
     let secs = now / 1_000_000_000;
     let nanos_part = now % 1_000_000_000;
+    let sequence = SPILL_ID_COUNTER.fetch_add(1, Ordering::Relaxed);
     format!(
-        "sensor_spill_{}_{}_{:08x}.db",
-        clean_channel, secs, nanos_part
+        "sensor_spill_{}_{}_{:08x}_{:x}.db",
+        clean_channel, secs, nanos_part, sequence
     )
 }
 
@@ -110,7 +114,14 @@ pub fn generate_partition_id(channel: &str, epoch_id: i64) -> String {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    format!("part_{}_ep{}_{:x}", channel.to_lowercase(), epoch_id, now)
+    let sequence = SPILL_ID_COUNTER.fetch_add(1, Ordering::Relaxed);
+    format!(
+        "part_{}_ep{}_{:x}_{:x}",
+        channel.to_lowercase(),
+        epoch_id,
+        now,
+        sequence
+    )
 }
 
 /// Performs deterministic field-by-field validation comparing all 10 schema fields
@@ -204,50 +215,6 @@ pub fn validate_spill_partition_integrity(
     Ok(())
 }
 
-/// Helper to roll back candidate rows to `QUEUED` and remove manifest/file if
-/// sealing fails after `copy_and_transfer_ownership` commits.
-fn rollback_transferred_spill(conn: &Connection, spill_path: &Path, partition_id: &str) {
-    let _ = (|| -> rusqlite::Result<()> {
-        let source_conn = Connection::open_with_flags(
-            spill_path,
-            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
-        )?;
-        let mut stmt = source_conn.prepare(
-            "SELECT channel, epoch_id, record_id, event_id, event_timestamp,
-                    batch_id, retry_count, payload_json, created_at
-             FROM event_queue",
-        )?;
-        let rows = stmt.query_map([], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                row.get::<_, i64>(1)?,
-                row.get::<_, i64>(2)?,
-                row.get::<_, i32>(3)?,
-                row.get::<_, String>(4)?,
-                row.get::<_, Option<String>>(5)?,
-                row.get::<_, i32>(6)?,
-                row.get::<_, String>(7)?,
-                row.get::<_, String>(8)?,
-            ))
-        })?;
-        for r in rows.flatten() {
-            let _ = conn.execute(
-                "INSERT OR IGNORE INTO main.event_queue (
-                    channel, epoch_id, record_id, event_id, event_timestamp,
-                    status, batch_id, retry_count, payload_json, created_at
-                 ) VALUES (?1, ?2, ?3, ?4, ?5, 'QUEUED', ?6, ?7, ?8, ?9)",
-                params![r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8],
-            );
-        }
-        Ok(())
-    })();
-    let _ = conn.execute(
-        "DELETE FROM main.spill_manifest WHERE partition_id = ?1",
-        [partition_id],
-    );
-    let _ = std::fs::remove_file(spill_path);
-}
-
 /// Creates a cold-spill partition by:
 /// 1. Atomically transitioning target active queue rows from `QUEUED` to `RESERVED_FOR_SPILL`
 ///    so network forwarders, retry routines, ACKs, and concurrent spills cannot mutate or dispatch them.
@@ -328,10 +295,7 @@ pub fn create_cold_spill_partition(
 
     // Step 2: ATTACH Database (must be executed outside transaction)
     let normalized_path = spill_path_str.replace('\\', "/");
-    let attach_result = conn.execute(
-        &format!("ATTACH DATABASE '{}' AS spill_part", normalized_path),
-        [],
-    );
+    let attach_result = conn.execute("ATTACH DATABASE ?1 AS spill_part", [normalized_path]);
     if let Err(e) = attach_result {
         // Rollback reservation: restore candidate rows to QUEUED so they are not stranded
         let _ = conn.execute(
@@ -449,7 +413,8 @@ pub fn create_cold_spill_partition(
 
     // Step 5: OS-level filesystem flush (FlushFileBuffers)
     if let Err(e) = sync_spill_file(&spill_path) {
-        rollback_transferred_spill(conn, &spill_path, &partition_id);
+        // Ownership has already moved to the durable spill file.  Leave the pending
+        // manifest and file intact so startup reconciliation can seal it later.
         return Err(rusqlite::Error::ToSqlConversionFailure(Box::new(e)));
     }
 
@@ -457,7 +422,8 @@ pub fn create_cold_spill_partition(
     let sha256_hex = match compute_file_sha256(&spill_path) {
         Ok(hash) => hash,
         Err(e) => {
-            rollback_transferred_spill(conn, &spill_path, &partition_id);
+            // Do not delete the only durable copy when hashing has a transient I/O
+            // failure; PENDING_SEAL is explicitly recoverable on the next startup.
             return Err(rusqlite::Error::ToSqlConversionFailure(Box::new(e)));
         }
     };

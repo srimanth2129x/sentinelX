@@ -105,12 +105,20 @@ async fn register_sensor(
     let now = Utc::now();
     if let Some(existing) = state
         .devices
-        .find_by_id_in_org(&device_id, org.id)
+        .find_by_id_for_auth(&device_id)
         .await
         .map_err(|_| AppError::Internal {
             request_id: request_id.clone(),
         })?
     {
+        if existing.org_id != org.id {
+            return Err(AppError::Conflict {
+                code: "DEVICE_ID_CONFLICT",
+                message: "Device identifier is unavailable".to_string(),
+                request_id,
+            });
+        }
+
         let _ = state
             .devices
             .touch_last_seen_in_org(&device_id, org.id, now)
