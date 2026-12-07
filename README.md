@@ -8,11 +8,10 @@ Real Network · Real Telemetry · Explainable Detection · Graph-Based Simulatio
 
 ## 📚 Documentation
 
-All detailed guides, runbooks, and architecture documents are organized in the [`doc/`](doc/) directory:
+All detailed guides, runbooks, and architecture documents are organized in the [`docs/`](docs/) directory:
 
-- 📖 **[Main Project Documentation](doc/README.md)**: Architecture overview, pipeline design, and stack details.
-- 📘 **[Operations & Desktop Runbook](doc/RUNBOOK.md)**: Comprehensive installation, packaging, and distribution runbook.
-- 📄 **[Operations Manual (DOCX)](doc/SentinelTwin_Operations_and_Runbook.docx)**: Full Microsoft Word operational manual.
+- 📖 **[Main Project Documentation](docs/README.md)**: Architecture overview, pipeline design, and stack details.
+- 📘 **[Documentation index](docs/DOCUMENTATION_INDEX.md)**: Guides, architecture records, and requirements traceability.
 
 ---
 
@@ -33,12 +32,12 @@ All launchers and build scripts are organized in the [`scripts/`](scripts/) dire
 ## 🖥️ Desktop Application & Migration Roadmap
 
 > [!NOTE]
-> **Status: Repository Cleanup & Migration Baseline Preparation**
-> The project is currently preparing for an architectural modernization. The new components have not yet been implemented; the current codebase serves as the migration and verification baseline.
+> **Status: Rust-first central-server foundation in progress**
+> The Axum/Tokio server, PostgreSQL storage foundation, and domain crates are the active Phase 2 baseline. The legacy Flask/React application remains a behavioral reference while the migration continues.
 
 - **Retired Component**: The legacy Electron individual-user application (`individual-user-app/` and related build scripts) has been fully retired and removed from the active repository.
-- **Planned Desktop Client**: A high-performance, native desktop application built with **Tauri 2 + Rust** and **React + TypeScript + Vite** is planned for the next implementation phase.
-- **Planned Backend Modernization**: Migration from the current Flask service to **FastAPI + Python** is planned.
-- **Planned Central Storage**: Migration from SQLite to **PostgreSQL** is planned for centralized production data persistence.
-- **Migration Baseline**: The existing **Flask REST API**, **SQLite** database, and **React SOC Console** remain the active baseline and behavioral reference during this transition.
+- **Target desktop client**: A high-performance native operator client built with **Tauri 2 + Leptos** is planned for a later Phase 2 milestone.
+- **Central server**: The active target runtime is **Rust + Axum + Tokio**, with controlled Python interoperability where parity is required.
+- **Central storage**: **PostgreSQL** with SQLx migrations is the active target persistence layer.
+- **Legacy baseline**: The existing **Flask REST API**, **SQLite** database, and **React SOC Console** remain behavioral references during this transition.
 - **Windows Telemetry Sensor**: The standalone **Windows Telemetry Sensor** (`sensor/`, `scripts/build_sensor_exe.bat`, and `release/SentinelTwin-Sensor.exe`) remains a fully supported, active, and verified core component.

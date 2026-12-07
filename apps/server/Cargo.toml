@@ -16,6 +16,7 @@ rand = "0.8"
 sentineltwin-analytics-bridge = { path = "../../crates/analytics-bridge" }
 sentineltwin-api-contracts = { path = "../../crates/api-contracts" }
 sentineltwin-domain = { path = "../../crates/domain" }
+sentineltwin-graph = { path = "../../crates/graph" }
 sentineltwin-ingestion = { path = "../../crates/ingestion" }
 sentineltwin-storage = { path = "../../crates/storage" }
 serde = { version = "1", features = ["derive"] }

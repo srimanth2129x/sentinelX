@@ -1,0 +1,14 @@
+[package]
+name = "sentineltwin-graph"
+version = "0.1.0"
+edition = "2021"
+description = "SentinelTwin Phase 2 Independent Native Rust Digital Twin Graph Engine (M7-2)"
+publish = false
+
+[dependencies]
+chrono = { version = "0.4", features = ["serde"] }
+petgraph = "0.6"
+sentineltwin-domain = { path = "../domain" }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+uuid = { version = "1", features = ["serde", "v4"] }

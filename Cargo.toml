@@ -6,6 +6,7 @@ members = [
     "crates/api-contracts",
     "crates/detection",
     "crates/domain",
+    "crates/graph",
     "crates/ingestion",
     "crates/risk",
     "crates/storage",

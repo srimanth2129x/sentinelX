@@ -274,3 +274,31 @@ These endpoints reflect the exact wire contract expected by `sensor/windows_sens
      - Sysmon: `1`, `3`, `11`, `22`.
      - *(Event ID 4738 is strictly prohibited).*
    - **Open / Unverified Ambiguity**: Legacy `routes.py` delegates Event ID filtering to `process_ingest_event()` rather than enforcing it at the HTTP route layer.
+
+---
+
+## 6. Digital Twin Graph API (`/api/v1/twin/*`) — M7-4A
+
+All `/api/v1/twin/*` endpoints require `Authorization: Bearer <jwt>` (`AuthenticatedUser`) and `Role::Administrator` or `Role::Viewer`. Organization scope (`org_id`) is derived exclusively from the verified JWT claims (`AuthContext.org_id`).
+
+### 6.1 Resource Limits (`GraphLimits`)
+- `max_nodes`: `5,000`
+- `max_edges`: `25,000`
+- `max_traversal_depth`: `8`
+- `max_visited_nodes`: `1,000`
+- `max_evidence_per_edge`: `32`
+
+Requests exceeding these bounds return `HTTP 422 Unprocessable Entity` (`RESOURCE_LIMIT_EXCEEDED` or `GRAPH_CAPACITY_EXCEEDED`). Zero/empty parameters or invalid enum filters return `HTTP 400 Bad Request` (`INVALID_QUERY_PARAMETER`). Unauthenticated requests return `HTTP 401 Unauthorized` (or `503 AUTH_NOT_CONFIGURED` if auth secret is unset). Missing nodes return `HTTP 404 Not Found`.
+
+### 6.2 Endpoints
+
+| Method | Route | Query Parameters | Response DTO |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/twin/topology` | `node_limit` (`1..=5000`, default `500`), `relationship_limit` (`1..=25000`, default `2000`) | `TwinTopologyResponse` (`nodes`, `relationships`, `node_count`, `relationship_count`, `truncated`, `limits`, `captured_at`) |
+| `GET` | `/api/v1/twin/nodes/:node_id` | — | `TwinNodeDetailResponse` (`org_id`, `node`) |
+| `GET` | `/api/v1/twin/nodes/:node_id/relationships` | `limit` (`1..=1000`, default `100`), `offset` (default `0`) | `TwinRelationshipsResponse` (`org_id`, `relationships`, `pagination`) |
+| `GET` | `/api/v1/twin/relationships` | `source_id`, `target_id`, `kind`, `provenance`, `protocol`, `port`, `limit` (`1..=1000`, default `100`), `offset` (default `0`) | `TwinRelationshipsResponse` (`org_id`, `relationships`, `pagination`) |
+| `GET` | `/api/v1/twin/nodes/:node_id/neighborhood` | `depth` (`0..=8`, default `2`), `max_nodes` (`1..=1000`, default `200`) | `TwinNeighborhoodResponse` (`org_id`, `center`, `neighbors`, `relationships`, `depth_requested`, `depth_applied`, `truncated`) |
+| `GET` | `/api/v1/twin/analysis/reachability` | `origin_id` (required), `depth` (`1..=8`), `limit` (`1..=1000`, default `200`) | `TwinReachabilityResponse` (`org_id`, `origin_id`, `depth_requested`, `depth_applied`, `reachable_count`, `reachable`, `truncated`) |
+| `GET` | `/api/v1/twin/analysis/risk-paths` | `origin_id` (required), `depth` (`1..=8`), `top_k` (`1..=100`, default `10`) | `TwinRiskPathsResponse` (`org_id`, `origin_id`, `depth_requested`, `depth_applied`, `reachable_count`, `max_hop_depth`, `critical_targets`, `top_risk_paths`, `aggregate_blast_score`) |
+| `GET` | `/api/v1/twin/analysis/components` | `limit` (`1..=1000`, default `100`), `offset` (default `0`) | `TwinComponentsResponse` (`org_id`, `component_count`, `components`, `pagination`) |
