@@ -1,7 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: 'class',
-  content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
+  content: ["./index.html", "./vue.html", "./src/**/*.{js,ts,jsx,tsx,vue}"],
   theme: {
     extend: {
       colors: {
@@ -22,6 +22,10 @@ export default {
         'text-faint': '#3f3f46',
         'status-hostile-bg': '#ffffff',
         'status-hostile-fg': '#000000',
+        'status-elevated': '#d4d4d8',
+        'status-elevated-dim': '#a1a1aa',
+        // Deliberately reserved for critical, inverse-status treatments.
+        primary: '#ffffff',
 
         // Semantic Risk Hierarchy (No decorative bright blue)
         risk: {
@@ -43,6 +47,9 @@ export default {
       fontFamily: {
         mono: ["'JetBrains Mono'", "monospace"],
         sans: ["'Inter'", "system-ui", "-apple-system", "BlinkMacSystemFont", "'Segoe UI'", "Roboto", "sans-serif"],
+      },
+      borderRadius: {
+        'soc': '4px',
       },
       animation: {
         'fade-in': 'fadeIn 0.2s ease-in-out',

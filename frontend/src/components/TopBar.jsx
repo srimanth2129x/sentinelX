@@ -1,11 +1,11 @@
 import React from 'react'
 import { Shield, RefreshCw, Cpu, Server, Activity, Sun, Moon, LogIn, LogOut } from 'lucide-react'
-import { useTheme } from '../context/ThemeContext'
+import { useTheme } from '../context/useTheme'
 
 export function TopBar({ status = {}, onRefresh, refreshing, user, onLogout, onOpenLogin }) {
   const { toggleTheme, isDark } = useTheme()
-  const isOnline = status.status === 'operational' || status.backendOnline !== false
-  const activeSensors = status.active_sensors ?? status.sensors_connected ?? 0
+  const isOnline = status.status === 'operational' || status.backendOnline === true
+  const activeSensors = status.active_sensors ?? status.sensors_connected ?? status.connected_sensors ?? 0
   const onlineDevices = status.online_devices ?? status.devices_online ?? 0
   const totalDevices = status.total_devices ?? status.devices_total ?? 0
   const activeSubnet = status.subnet || '192.168.0.0/24'
@@ -46,8 +46,14 @@ export function TopBar({ status = {}, onRefresh, refreshing, user, onLogout, onO
           <span className="text-[11px] font-semibold tracking-wide">
             {isOnline ? 'OPERATIONAL' : 'DISCONNECTED'}
           </span>
-          <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-400 font-bold bg-emerald-100 dark:bg-emerald-950/60 px-1.5 py-0.2 rounded border border-emerald-300 dark:border-emerald-800/60">
-            CONNECTED
+          <span
+            className={`text-[10px] font-mono font-bold px-1.5 py-0.2 rounded border ${
+              isOnline
+                ? 'text-emerald-700 dark:text-emerald-400 bg-emerald-100 dark:bg-emerald-950/60 border-emerald-300 dark:border-emerald-800/60'
+                : 'text-red-700 dark:text-red-400 bg-red-100 dark:bg-red-950/60 border-red-300 dark:border-red-800/60'
+            }`}
+          >
+            {isOnline ? 'CONNECTED' : 'OFFLINE'}
           </span>
         </div>
 

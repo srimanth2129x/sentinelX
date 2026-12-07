@@ -20,7 +20,7 @@ export default function AlertsView({ onAlertChange }) {
 
   const handleRestoreView = () => {
     setIsCleared(false)
-    fetchAlerts()
+    void fetchAlerts()
   }
 
   const fetchAlerts = useCallback(async () => {
@@ -39,8 +39,10 @@ export default function AlertsView({ onAlertChange }) {
   }, [onAlertChange])
 
   useEffect(() => {
-    fetchAlerts()
-    const interval = setInterval(fetchAlerts, 6000)
+    void fetchAlerts()
+    const interval = setInterval(() => {
+      void fetchAlerts()
+    }, 6000)
     return () => clearInterval(interval)
   }, [fetchAlerts])
 
@@ -116,7 +118,7 @@ export default function AlertsView({ onAlertChange }) {
           <button
             onClick={() => {
               setIsCleared(false)
-              fetchAlerts()
+              void fetchAlerts()
             }}
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-surface-elevated dark:hover:bg-surface-interactive border border-slate-200/90 dark:border-border-base text-slate-700 dark:text-text-secondary rounded text-xs font-mono flex items-center gap-1.5 transition cursor-pointer"
             aria-label="Refresh alerts"

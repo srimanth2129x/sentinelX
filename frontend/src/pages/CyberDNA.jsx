@@ -72,12 +72,12 @@ export function CyberDNA() {
     if (entities.length > 0) {
       setSelectedEntityId(entities[0].entity_id || entities[0].id)
     } else {
-      loadEntities()
+      void loadEntities()
     }
   }
 
   useEffect(() => {
-    loadEntities()
+    void loadEntities()
   }, [loadEntities])
 
   // Load Profile when selected entity changes
@@ -115,8 +115,8 @@ export function CyberDNA() {
   let totalDriftPct = 0
   let evaluatedMetrics = 0
   metricEntries.forEach(([_, m]) => {
-    if (m.mean > 0 && m.short_term_mean !== undefined) {
-      const d = (Math.abs(m.short_term_mean - m.mean) / m.mean) * 100
+    if (m.mean > 0 && m.short_term_mean != null && Number.isFinite(Number(m.short_term_mean))) {
+      const d = (Math.abs(Number(m.short_term_mean) - m.mean) / m.mean) * 100
       totalDriftPct += d
       evaluatedMetrics += 1
     }

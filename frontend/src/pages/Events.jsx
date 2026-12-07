@@ -62,7 +62,7 @@ export function Events() {
 
   // Trigger initial fetch on component mount and whenever filter inputs change
   useEffect(() => {
-    load()
+    void load()
   }, [load])
 
   // Live auto-refresh interval effect

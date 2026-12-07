@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
 const DockContext = createContext(undefined)
 const DockItemContext = createContext({ isHovered: false, isActive: false, collapsed: false })
 
-export function useDock() {
+function useDock() {
   const context = useContext(DockContext)
   if (!context) {
     throw new Error('useDock must be used within a DockProvider')
@@ -25,7 +25,7 @@ export function useDock() {
   return context
 }
 
-export function useDockItem() {
+function useDockItem() {
   return useContext(DockItemContext)
 }
 

@@ -15,9 +15,9 @@ import {
   EyeOff,
 } from 'lucide-react'
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts'
-import { getDashboardSummary, getDevices, getEvents, getAlerts } from '../api/client'
+import { getDashboardSummary, getDevices, getEvents, getAlerts, getSimulationResults } from '../api/client'
 import { Card, SectionHeader, Spinner, EmptyState } from '../components/ui/Card'
-import { useTheme } from '../context/ThemeContext'
+import { useTheme } from '../context/useTheme'
 
 export function Overview({ onNav }) {
   const { isDark } = useTheme()
@@ -25,23 +25,26 @@ export function Overview({ onNav }) {
   const [devices, setDevices] = useState([])
   const [events, setEvents] = useState([])
   const [alerts, setAlerts] = useState([])
+  const [simulations, setSimulations] = useState([])
   const [loading, setLoading] = useState(true)
   const [isCleared, setIsCleared] = useState(false)
 
   const loadDashboard = useCallback(async () => {
     try {
       setLoading(true)
-      const [sumRes, devRes, evRes, alRes] = await Promise.all([
+      const [sumRes, devRes, evRes, alRes, simRes] = await Promise.all([
         getDashboardSummary().catch(() => ({ data: {} })),
         getDevices().catch(() => ({ data: [] })),
         getEvents({ limit: 12 }).catch(() => ({ data: [] })),
         getAlerts().catch(() => ({ data: [] })),
+        getSimulationResults().catch(() => ({ data: [] })),
       ])
 
       setSummary(sumRes.data || {})
       setDevices(Array.isArray(devRes.data) ? devRes.data : [])
       setEvents(Array.isArray(evRes.data) ? evRes.data : [])
       setAlerts(Array.isArray(alRes.data) ? alRes.data : [])
+      setSimulations(Array.isArray(simRes.data) ? simRes.data : [])
     } catch (err) {
       console.error('Failed to load dashboard data:', err)
     } finally {
@@ -51,8 +54,10 @@ export function Overview({ onNav }) {
 
   useEffect(() => {
     if (isCleared) return
-    loadDashboard()
-    const timer = setInterval(loadDashboard, 8000)
+    void loadDashboard()
+    const timer = setInterval(() => {
+      void loadDashboard()
+    }, 8000)
     return () => clearInterval(timer)
   }, [loadDashboard, isCleared])
 
@@ -66,7 +71,7 @@ export function Overview({ onNav }) {
 
   const handleRefresh = () => {
     setIsCleared(false)
-    loadDashboard()
+    void loadDashboard()
   }
 
   const handleNav = (page) => {
@@ -125,7 +130,7 @@ export function Overview({ onNav }) {
     return s.includes('HIGH') || s.includes('CRITICAL')
   }).length
   const totalEvents = summary?.total_events ?? events.length
-  const simulationsCount = summary?.cyber_twin?.simulations ?? 0
+  const simulationsCount = summary?.cyber_twin?.simulations ?? summary?.simulations_count ?? simulations.length
 
   const recentTelemetry = events.slice(0, 8)
 

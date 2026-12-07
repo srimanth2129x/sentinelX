@@ -7,26 +7,41 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "oxlint",
+    "typecheck": "vue-tsc --noEmit -p tsconfig.json",
+    "test": "vitest run --maxWorkers=1 --no-file-parallelism",
+    "test:coverage": "vitest run --coverage --maxWorkers=1 --no-file-parallelism",
     "preview": "vite preview"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "axios": "^1.19.0",
     "cytoscape": "^3.34.1",
+    "echarts": "^6.1.0",
     "lottie-web": "^5.13.0",
     "lucide-react": "^1.31.0",
     "motion": "^13.5.0",
+    "pinia": "^3.0.4",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "recharts": "^3.10.1",
-    "tailwindcss": "^3.4.19"
+    "tailwindcss": "^3.4.19",
+    "vue": "^3.5.47",
+    "vue-router": "^5.0.3"
   },
   "devDependencies": {
+    "@types/node": "^24.10.1",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.4",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitest/coverage-v8": "^5.1.2",
+    "@vue/test-utils": "^2.4.6",
     "autoprefixer": "^10.5.4",
+    "jsdom": "^28.1.0",
     "oxlint": "^1.75.0",
-    "vite": "^8.2.0"
+    "typescript": "^5.9.3",
+    "vite": "^8.2.0",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.2.5"
   }
 }

@@ -34,7 +34,7 @@ export function Devices({ onNav }) {
 
   const handleRestoreView = () => {
     setIsCleared(false)
-    loadDevices()
+    void loadDevices()
   }
 
   const loadDevices = useCallback(async () => {
@@ -73,7 +73,7 @@ export function Devices({ onNav }) {
   }
 
   useEffect(() => {
-    loadDevices()
+    void loadDevices()
   }, [loadDevices])
 
   const handleSort = (field) => {
@@ -190,7 +190,7 @@ export function Devices({ onNav }) {
           <button
             onClick={() => {
               setIsCleared(false)
-              loadDevices()
+              void loadDevices()
             }}
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 rounded-lg text-xs font-mono flex items-center gap-1.5 transition cursor-pointer"
           >

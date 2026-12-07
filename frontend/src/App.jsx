@@ -210,7 +210,7 @@ function AppContent() {
         onClose={() => setLoginModalOpen(false)}
         onLoginSuccess={(data) => {
           setUser({ username: data.username, role: data.role })
-          loadStatus()
+          void loadStatus()
         }}
       />
     </div>

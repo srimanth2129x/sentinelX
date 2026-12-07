@@ -1,10 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from 'react'
-
-const ThemeContext = createContext({
-  theme: 'dark',
-  toggleTheme: () => {},
-  isDark: true,
-})
+import React, { useEffect, useState } from 'react'
+import { ThemeContext } from './useTheme'
 
 const THEME_STORAGE_KEY = 'sentineltwin_soc_theme'
 
@@ -47,13 +42,3 @@ export function ThemeProvider({ children }) {
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
-
-export function useTheme() {
-  const context = useContext(ThemeContext)
-  if (!context) {
-    throw new Error('useTheme must be used within a ThemeProvider')
-  }
-  return context
-}
-
-export default ThemeContext

@@ -16,6 +16,8 @@ import launchAnimationData from '../assets/sentinel-launch.json'
 export function LaunchScreen({ onComplete }) {
   const containerRef = useRef(null)
   const animRef = useRef(null)
+  const onCompleteRef = useRef(onComplete)
+  onCompleteRef.current = onComplete
   const [fadingOut, setFadingOut] = useState(false)
   const [hasReducedMotion, setHasReducedMotion] = useState(false)
 
@@ -27,7 +29,7 @@ export function LaunchScreen({ onComplete }) {
       // Brief subtle fade for reduced motion users
       const fadeTimer = setTimeout(() => setFadingOut(true), 500)
       const exitTimer = setTimeout(() => {
-        if (onComplete) onComplete()
+        if (onCompleteRef.current) onCompleteRef.current()
       }, 900)
 
       return () => {
@@ -45,8 +47,8 @@ export function LaunchScreen({ onComplete }) {
       completeCalled = true
       setFadingOut(true)
       setTimeout(() => {
-        if (isMounted && onComplete) {
-          onComplete()
+        if (isMounted && onCompleteRef.current) {
+          onCompleteRef.current()
         }
       }, 450)
     }
@@ -113,7 +115,7 @@ export function LaunchScreen({ onComplete }) {
         animRef.current = null
       }
     }
-  }, [onComplete])
+  }, [])
 
   return (
     <div
@@ -166,7 +168,7 @@ export function LaunchScreen({ onComplete }) {
         }`}>
           <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping" />
           <span className="font-mono text-[11px] tracking-wider text-zinc-400 uppercase">
-            Sentinel<span className="text-white font-semibold">Twin</span> // Initializing Platform
+            Sentinel<span className="text-white font-semibold">Twin</span> {'// Initializing Platform'}
           </span>
         </div>
       </div>

@@ -20,7 +20,7 @@ export function Card({ children, className = '', hover = true, onClick }) {
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
       onKeyDown={handleKeyDown}
-      className={`bg-white dark:bg-surface-base border border-slate-200/90 dark:border-border-base rounded p-4 transition-all duration-150 theme-transition ${
+      className={`soc-panel p-4 transition-all duration-150 theme-transition ${
         hover ? 'hover:border-slate-300 dark:hover:border-border-strong hover:bg-slate-50/50 dark:hover:bg-surface-elevated/50 shadow-xs' : ''
       } ${onClick ? 'cursor-pointer select-none active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-slate-400 outline-none' : ''} ${className}`}
     >
@@ -80,7 +80,7 @@ export function StatCard({
       tabIndex={onClick ? 0 : undefined}
       onClick={onClick}
       onKeyDown={handleKeyDown}
-      className={`bg-white dark:bg-surface-base border border-slate-200/90 dark:border-border-base rounded p-4 flex flex-col justify-between transition-all duration-150 theme-transition shadow-xs ${accentGlow} ${
+      className={`soc-panel p-4 flex flex-col justify-between transition-all duration-150 theme-transition ${accentGlow} ${
         onClick ? 'cursor-pointer hover:border-slate-300 dark:hover:border-border-strong active:scale-[0.98] focus-visible:ring-2 focus-visible:ring-slate-400 outline-none' : ''
       } ${className}`}
     >

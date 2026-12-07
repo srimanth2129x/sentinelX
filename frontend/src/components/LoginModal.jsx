@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Shield, Lock, User, AlertCircle, X, CheckCircle2 } from 'lucide-react'
 import { login } from '../api/client'
 
@@ -7,6 +7,12 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialError }) {
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(initialError || '')
+
+  useEffect(() => {
+    if (isOpen) {
+      setError(initialError || '')
+    }
+  }, [isOpen, initialError])
 
   if (!isOpen) return null
 
@@ -71,30 +77,31 @@ export function LoginModal({ isOpen, onClose, onLoginSuccess, initialError }) {
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-text-secondary mb-1.5">
+            <label htmlFor="login-username" className="block text-xs font-semibold text-slate-700 dark:text-text-secondary mb-1.5">
               Username
             </label>
             <div className="relative">
               <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               <input
+                id="login-username"
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="e.g. admin or analyst"
                 required
-                autoFocus
                 className="w-full pl-9 pr-3 py-2 bg-slate-50 dark:bg-surface-elevated border border-slate-300 dark:border-border-base rounded text-sm text-slate-900 dark:text-text-primary placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-text-secondary mb-1.5">
+            <label htmlFor="login-password" className="block text-xs font-semibold text-slate-700 dark:text-text-secondary mb-1.5">
               Password
             </label>
             <div className="relative">
               <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
               <input
+                id="login-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}

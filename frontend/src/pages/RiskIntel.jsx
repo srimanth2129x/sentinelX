@@ -33,7 +33,7 @@ export function RiskIntel() {
     if (riskDevices.length > 0) {
       setSelectedDeviceId(riskDevices[0].id)
     } else {
-      loadData()
+      void loadData()
     }
   }
 
@@ -81,7 +81,7 @@ export function RiskIntel() {
   }, [])
 
   useEffect(() => {
-    loadData()
+    void loadData()
   }, [loadData])
 
   if (loading && riskDevices.length === 0) {

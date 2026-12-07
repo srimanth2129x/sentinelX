@@ -129,16 +129,27 @@ export const triggerDiscovery = (data) => api.post('/network/discover', data)
 
 export function streamDiscovery({ interface_ip, subnet, onDevice, onComplete, onError, signal }) {
   const token = getAuthToken()
+  const safeNetPattern = /^[0-9a-fA-F.:/]{1,64}$/
   const params = new URLSearchParams()
-  if (interface_ip) params.set('interface_ip', interface_ip)
-  if (subnet) params.set('subnet', subnet)
-  if (token) params.set('token', token)
+  if (interface_ip && safeNetPattern.test(String(interface_ip))) {
+    params.set('interface_ip', String(interface_ip))
+  }
+  if (subnet && safeNetPattern.test(String(subnet))) {
+    params.set('subnet', String(subnet))
+  }
 
-  const url = `${API_BASE_URL}/network/discover/stream?${params.toString()}`
+  const origin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost'
+  const baseUrl = new URL(API_BASE_URL, origin)
+  const targetUrl = new URL(`${baseUrl.pathname.replace(/\/$/, '')}/network/discover/stream`, baseUrl.origin)
+  targetUrl.search = params.toString()
+  if (targetUrl.origin !== baseUrl.origin) {
+    throw new Error('Blocked cross-origin discovery stream request')
+  }
+
   const headers = { Accept: 'text/event-stream' }
   if (token) headers.Authorization = `Bearer ${token}`
 
-  fetch(url, { headers, signal })
+  fetch(targetUrl.toString(), { headers, signal })
     .then(async (response) => {
       if (!response.ok) {
         throw new Error(`Streaming failed: HTTP ${response.status}`)
@@ -146,6 +157,7 @@ export function streamDiscovery({ interface_ip, subnet, onDevice, onComplete, on
       const reader = response.body.getReader()
       const decoder = new TextDecoder()
       let buffer = ''
+      let completed = false
 
       while (true) {
         const { done, value } = await reader.read()
@@ -163,7 +175,8 @@ export function streamDiscovery({ interface_ip, subnet, onDevice, onComplete, on
             const data = JSON.parse(rawJson)
             if (data.type === 'device' && onDevice) {
               onDevice(data.device, data.count)
-            } else if (data.type === 'complete' && onComplete) {
+            } else if (data.type === 'complete' && onComplete && !completed) {
+              completed = true
               onComplete(data.total)
             } else if (data.type === 'error' && onError) {
               onError(new Error(data.error))
@@ -173,7 +186,10 @@ export function streamDiscovery({ interface_ip, subnet, onDevice, onComplete, on
           }
         }
       }
-      if (onComplete) onComplete()
+      if (onComplete && !completed) {
+        completed = true
+        onComplete()
+      }
     })
     .catch((err) => {
       if (err.name === 'AbortError') return

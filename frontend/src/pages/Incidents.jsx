@@ -31,7 +31,7 @@ export function Incidents() {
 
   const handleRestoreView = () => {
     setIsCleared(false)
-    loadIncidents()
+    void loadIncidents()
   }
 
   const loadIncidents = useCallback(async () => {
@@ -47,7 +47,7 @@ export function Incidents() {
   }, [])
 
   useEffect(() => {
-    loadIncidents()
+    void loadIncidents()
   }, [loadIncidents])
 
   const handleStatusChange = async (incidentId, newStatus) => {
@@ -148,7 +148,7 @@ export function Incidents() {
           <button
             onClick={() => {
               setIsCleared(false)
-              loadIncidents()
+              void loadIncidents()
             }}
             className="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 dark:bg-surface-elevated dark:hover:bg-surface-interactive border border-slate-200/90 dark:border-border-base text-slate-700 dark:text-text-secondary rounded text-xs font-mono flex items-center gap-1.5 transition cursor-pointer"
             aria-label="Refresh incidents"

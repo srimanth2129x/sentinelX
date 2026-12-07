@@ -99,7 +99,7 @@ export function Network({ onDiscoveryChange }) {
   }, [selectedIface])
 
   useEffect(() => {
-    fetchData()
+    void fetchData()
   }, [fetchData])
 
   const notifyChange = () => {
@@ -195,7 +195,7 @@ export function Network({ onDiscoveryChange }) {
 
   const handleRestoreView = () => {
     setIsCleared(false)
-    fetchData()
+    void fetchData()
   }
 
   const formatLastSeen = (ts) => {

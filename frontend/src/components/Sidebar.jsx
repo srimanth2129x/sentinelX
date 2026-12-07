@@ -119,7 +119,7 @@ export function Sidebar({ active, onNav, alertCount = 0, incidentCount = 0 }) {
                       {isActive && !collapsed && (
                         <motion.span
                           layoutId="activeNavPill"
-                          className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.4)]"
+                          className="absolute left-0 top-1.5 bottom-1.5 w-1 rounded-r bg-slate-900 dark:bg-white"
                           transition={{ type: 'spring', stiffness: 350, damping: 30 }}
                         />
                       )}
@@ -128,7 +128,7 @@ export function Sidebar({ active, onNav, alertCount = 0, incidentCount = 0 }) {
                       {isActive && collapsed && (
                         <motion.span
                           layoutId="activeNavDot"
-                          className="absolute left-1 top-1/2 -translate-y-1/2 w-1 h-3 rounded-full bg-emerald-500"
+                          className="absolute left-1 top-1/2 -translate-y-1/2 w-1 h-3 rounded-full bg-slate-900 dark:bg-white"
                           transition={{ type: 'spring', stiffness: 350, damping: 30 }}
                         />
                       )}
@@ -155,7 +155,7 @@ export function Sidebar({ active, onNav, alertCount = 0, incidentCount = 0 }) {
                         <span
                           className={`ml-auto px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold ${
                             item.badgeKey === 'alerts'
-                              ? 'bg-primary text-status-hostile-fg shadow-xs'
+                              ? 'bg-slate-900 text-white dark:bg-primary dark:text-status-hostile-fg shadow-xs'
                               : 'bg-surface-elevated border border-border-strong text-text-primary'
                           }`}
                         >
@@ -167,7 +167,7 @@ export function Sidebar({ active, onNav, alertCount = 0, incidentCount = 0 }) {
                       {collapsed && count > 0 && (
                         <span
                           className={`absolute top-2 right-2 w-2 h-2 rounded-full ${
-                            item.badgeKey === 'alerts' ? 'bg-primary' : 'bg-status-elevated'
+                            item.badgeKey === 'alerts' ? 'bg-red-500' : 'bg-amber-500'
                           }`}
                         />
                       )}

@@ -97,11 +97,11 @@ export function CyberTwin() {
 
   const handleRestoreView = () => {
     setIsCleared(false)
-    fetchTopologyData()
+    void fetchTopologyData()
   }
 
   useEffect(() => {
-    fetchTopologyData()
+    void fetchTopologyData()
   }, [fetchTopologyData])
 
   const handleSimulate = async () => {
@@ -432,7 +432,7 @@ export function CyberTwin() {
                   <div className="bg-white dark:bg-slate-950/80 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800">
                     <span className="text-[10px] text-slate-500 uppercase block font-semibold">Reachability</span>
                     <span className="text-slate-900 dark:text-slate-100 font-bold">
-                      {simResults.reachable_count ?? simResults.target_devices?.length ?? 0} Assets
+                      {simResults.reachable_devices ?? simResults.reachable_count ?? simResults.target_devices?.length ?? 0} Assets
                     </span>
                   </div>
                   <div className="bg-white dark:bg-slate-950/80 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800">
@@ -442,7 +442,7 @@ export function CyberTwin() {
                   <div className="bg-white dark:bg-slate-950/80 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800">
                     <span className="text-[10px] text-slate-500 uppercase block font-semibold">Critical Assets</span>
                     <span className="text-amber-700 dark:text-amber-400 font-bold">
-                      {simResults.critical_assets?.length ?? 0} At Risk
+                      {simResults.critical_asset_count ?? simResults.critical_assets?.length ?? 0} At Risk
                     </span>
                   </div>
                   <div className="bg-white dark:bg-slate-950/80 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800">
