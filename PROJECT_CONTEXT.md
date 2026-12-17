@@ -76,5 +76,5 @@ SentinelTwin currently operates as a **dual-generation architecture** undergoing
 1. **Duplicate Device ID Incident (Addressed in Stage 1 `sensor-rs`, Still Present in Legacy Python Sensor):** Copying `release/SentinelTwin-Sensor/` after a run copies `data/sensor_device.json`.
 2. **Rust `POST /api/sensor/register` Compatibility Gap:** Rust Axum requires `X-Enrollment-Key`, whereas Phase 1 Python sensors register keyless (`127.0.0.1` auto-`AUTHORIZED`, remote `PENDING`).
 3. **Rust Formatting (`cargo fmt --all -- --check`):** Exits non-zero on `21` pre-existing/incremental Rust files (deferred to a dedicated `style(rust)` pass).
-4. **Separate `main` Branch Finding:** `main:sensor/build_config.py:2` still has `python:S5332` (`EMBEDDED_SERVER_URL = "http://10.107.24.166:5000"`); already resolved (`None`) on `feat/phase2-rust-server-foundation`.
+4. **Separate `main` Branch Finding:** `main:sensor/build_config.py:2` still has `python:S5332` (a hardcoded plaintext HTTP private LAN URL); already resolved (`EMBEDDED_SERVER_URL = None`) on `feat/phase2-rust-server-foundation`.
 5. **Accepted SonarQube Findings (`16` on `sentineltwin`):** `1` `python:S4502` (`backend/app.py:42` — Bearer/token auth, no cookie CSRF) + `15` `S1313` non-credential IP constants. Quality Gate is **PASSED (`OK`)** with `0` open issues and `80.1%` new-code coverage.
