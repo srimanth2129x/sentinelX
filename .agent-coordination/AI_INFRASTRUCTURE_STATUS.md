@@ -1,27 +1,22 @@
 # AI Development Infrastructure Status
 
-**Audited:** 2026-12-17 (No secrets printed; existing OmniRoute and NVIDIA Nemotron configurations preserved)
+**Audited:** 2026-12-20 (No secrets printed; existing OmniRoute and NVIDIA Nemotron configurations preserved)
 
-## 1. Component & Integration Status
+## 1. Agents vs. Shared Infrastructure
 
-| Component | Integration / Operational Status | Verified Location / Version | Notes & Capabilities |
-|---|---|---|---|
-| **OmniRoute** | **Connected & Operational (v3.8.55)** | `%APPDATA%/npm/node_modules/omniroute`; `http://127.0.0.1:20128` | Localhost-only model-routing gateway (`127.0.0.1:20128`). Routes verified free-tier model requests for connected agents. |
-| **OpenCode** | **Integrated (v2.5.1 + OmniRoute v2 plugin)** | `%LOCALAPPDATA%/OpenCode-bin/opencode.cmd`; `~/.config/opencode/opencode.json` | Primary frontend developer; connected to OmniRoute via `@omniroute/opencode-plugin-v2@0.1.2` (`http://127.0.0.1:20128`) with strict `visibleModels` free-only allowlist; `computer-use` MCP connected; existing direct NVIDIA Nemotron models & OpenCode auth preserved. |
-| **Cline (VS Code)** | **Installed — Integration Pending** | `%USERPROFILE%/.vscode/extensions/saoudrizwan.claude-dev-4.1.28` | Independent code reviewer, testing & debugging. **Not yet connected to OmniRoute** (`cline_mcp_settings.json` / `http://127.0.0.1:20128/v1` endpoint wiring is pending). |
-| **Antigravity Desktop** | **Active (Host Orchestrator)** | Host IDE/Agent (`node v24.19.0`, `npm 11.17.0`, `@sonar/scan@5.1.0`) | Main orchestrator, backend owner & primary backend coder. Operates within the host IDE session (not an external headless OmniRoute-routed CLI). |
+| Component | Classification | Operational / Integration Status | Verified Location / Version | Notes & Capabilities |
+|---|---|---|---|---|
+| **Antigravity** (`antigravity:0567425e`) | **Agent (Primary Orchestrator & Backend Owner)** | **Active & Live (`harness-monitor`)** | Host IDE/Agent (`node v24.19.0`, `npm 11.17.0`, `@sonar/scan@5.1.0`) | Owns architecture, API contracts, Rust/Python backend, task delegation, and integration. Uses `concord inbox watch` for wake-up. |
+| **OpenCode** (`opencode:884730d5`) | **Agent (Frontend Developer)** | **Integrated (`v2.5.1` + OmniRoute v2 plugin)** | `%LOCALAPPDATA%/OpenCode-bin/opencode.cmd`; `~/.config/opencode/opencode.json` | Implements React & Vue 3 frontend against Antigravity contracts. Use `concord adapters opencode` for live steering or `concord inbox register` / `drain`. |
+| **Kilo Code** (`kilo:sentineltwin-kilo-01`) | **Agent (Independent Security & QA Reviewer)** | **Active (`v7.10.0` VS Code / `kilo.exe`)** | `%USERPROFILE%/.vscode/extensions/kilocode.kilo-code-7.10.0-win32-x64` | Independent security/QA reviewer with blocking authority. Connects to OmniRoute (`omniroute/*`); pulls Concord messages via `inspect_work` / `concord inbox drain`. |
+| **Concord** (`v0.29.1`) | **Shared Coordination Infrastructure** | **Operational (`store: local`, schema `v22`)** | `.concord/concord.db` (excluded from Git) | Provides agent registry, `start_work`/`expected_files` overlap checks, `finish_work (review_ready)`, and durable inbox (24h prompt TTL). |
+| **OmniRoute** (`v3.8.55`) | **Shared Model-Routing Infrastructure (Not an Agent)** | **Connected & Running (`127.0.0.1:20128`)** | `%APPDATA%/npm/node_modules/omniroute`; `http://127.0.0.1:20128` | Localhost-only free-tier model gateway serving participating agents. |
 
 ## 2. Actual Free Model Availability & Policy
-- **Verified Free-Tier Providers in OmniRoute:**
-  - **NVIDIA NIM:** Verified free-tier Nemotron models (existing direct OpenCode NVIDIA Nemotron configurations preserved).
-  - **Google AI Studio:** Verified free-tier Flash / Flash-Lite models.
-  - **Z.AI:** Verified `glm-4.7-flash` only.
-  - **OpenRouter:** Verified `:free` models with `$0` pricing only.
-- **Ineligible / Excluded:** `mistral` (marked Ineligible — no recurring free API inference tier), Claude, paid subscriptions, paid API calls, automatic paid fallback, automatic upgrades, and hidden billing. Agents must stop/wait when eligible free quotas are exhausted.
+- **Verified Free-Tier Providers in OmniRoute:** NVIDIA NIM (free-tier Nemotron/Kimi models; direct OpenCode NVIDIA Nemotron configs preserved), Google AI Studio (Flash / Flash-Lite), Z.AI (`glm-4.7-flash` only), OpenRouter (`:free` `$0` models only).
+- **Ineligible / Excluded:** `mistral` (no recurring free API inference tier), Claude, paid subscriptions, paid API calls, automatic paid fallback, automatic upgrades, and hidden billing. Agents must stop/wait or switch to an existing free fallback profile when quotas exhaust or upstream `504` timeouts occur.
 - **Pending Providers:** Groq and Cloudflare Workers AI (not yet configured).
 
-## 3. Remaining Provider & Agent Integration Work
-1. **Cline → OmniRoute Wiring:** Connect Cline to OmniRoute's local gateway (`http://127.0.0.1:20128/v1`) and verify free-only model selection.
-2. **OmniRoute Provider Cleanup:** Disable/remove the ineligible `mistral` connection in OmniRoute; optionally add Groq and Cloudflare Workers AI within free allowances.
-3. **Quota-Exhaustion Fallback Rules:** Configure explicit free-only fallback/stop rules inside OmniRoute routing profiles.
-4. **GitHub Polling Coordinator (Future Approved Phase):** Implement the local ~5-minute Windows coordinator to dispatch approved GitHub Issues to available agent runtimes.
+## 3. Remaining Infrastructure Work
+1. **OmniRoute Provider & Fallback Hygiene:** Disable/remove the ineligible `mistral` connection and configure explicit free-only fallback profiles to mitigate upstream NVIDIA NIM `504` timeouts.
+2. **Phase 2 Concord Hardening (Non-Blocking):** Explicitly document `.concord/concord.db` WAL/backup/encryption-at-rest practices.
